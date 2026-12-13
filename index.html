@@ -328,44 +328,62 @@
     }
     .web-overlay[hidden] { display: none; }
     .web-panel {
-      width: min(560px, 100%); padding: 24px; color: var(--ink);
+      display: flex; flex-direction: column; width: min(1440px, 100%); height: min(900px, calc(100vh - 40px));
+      height: min(900px, calc(100dvh - 40px)); min-height: 0; padding: 12px; overflow: hidden; color: var(--ink);
       background: linear-gradient(145deg, rgba(19,24,39,.99), rgba(8,11,19,.99));
-      border: 1px solid rgba(157,177,219,.18); border-radius: 20px;
+      border: 1px solid rgba(157,177,219,.18); border-radius: 18px;
       box-shadow: 0 28px 100px rgba(0,0,0,.58), inset 0 1px rgba(255,255,255,.055);
       animation: surface-enter .38s var(--motion-smooth) both;
     }
-    .web-header { display: flex; justify-content: space-between; align-items: flex-start; gap: 18px; }
-    .web-kicker { margin: 0 0 7px; color: var(--cyan); font-size: 9px; font-weight: 800; letter-spacing: .17em; text-transform: uppercase; }
-    .web-title { margin: 0; color: #f0f3ff; font-size: clamp(24px, 3vw, 32px); font-weight: 680; letter-spacing: -.045em; }
-    .web-description { margin: 8px 0 0; color: #98a5bf; font-size: 11px; line-height: 1.55; }
-    .web-close-button {
-      display: grid; flex: 0 0 40px; place-items: center; width: 40px; height: 40px;
+    .web-toolbar { display: flex; flex: 0 0 auto; align-items: center; gap: 8px; padding: 0 0 10px; }
+    .web-brand { flex: 0 0 auto; padding: 0 7px; color: #dce5fb; font-size: 9px; font-weight: 800; letter-spacing: .14em; }
+    .web-control {
+      display: grid; flex: 0 0 38px; place-items: center; width: 38px; height: 38px;
       color: #b7c2d7; background: rgba(255,255,255,.04); border: 1px solid rgba(157,177,219,.14);
-      border-radius: 11px; font-size: 20px; line-height: 1;
+      border-radius: 10px; font-size: 17px; line-height: 1;
+      transition: color .2s ease, background .2s ease, border-color .2s ease, transform .25s var(--motion-smooth);
     }
-    .web-close-button:hover { color: var(--cyan); background: rgba(102,230,255,.07); border-color: rgba(102,230,255,.32); transform: rotate(5deg); }
-    .web-form { display: flex; align-items: center; gap: 9px; margin-top: 20px; }
+    .web-control:hover { color: var(--cyan); background: rgba(102,230,255,.07); border-color: rgba(102,230,255,.32); transform: translateY(-1px); }
+    .web-form { display: flex; flex: 1 1 auto; align-items: center; gap: 8px; min-width: 0; margin: 0; }
     .web-address {
-      flex: 1; min-width: 0; min-height: 42px; padding: 0 12px; color: var(--ink);
-      background: rgba(255,255,255,.045); border: 1px solid rgba(157,177,219,.17); border-radius: 11px;
+      flex: 1; min-width: 0; min-height: 38px; padding: 0 12px; color: var(--ink);
+      background: rgba(255,255,255,.045); border: 1px solid rgba(157,177,219,.17); border-radius: 10px;
       font-size: 11px; outline: none; transition: border-color .28s ease, box-shadow .3s var(--motion-smooth), background .3s ease;
     }
     .web-address::placeholder { color: #77849b; }
     .web-address:focus { background: rgba(255,255,255,.06); border-color: rgba(102,230,255,.42); box-shadow: 0 0 0 3px rgba(102,230,255,.08); }
     .web-open-button {
-      min-height: 42px; padding: 0 17px; color: #07100e; background: linear-gradient(100deg, var(--green), #8ef3cf);
-      border: 0; border-radius: 11px; font-size: 10px; font-weight: 800;
+      min-height: 38px; padding: 0 14px; color: #07100e; background: linear-gradient(100deg, var(--green), #8ef3cf);
+      border: 0; border-radius: 10px; font-size: 10px; font-weight: 800;
       transition: transform .3s var(--motion-smooth), filter .3s ease;
     }
     .web-open-button:hover { transform: translateY(-1px); filter: brightness(1.06); }
-    .web-status { margin: 12px 0 0; color: #8794ad; font-size: 9px; line-height: 1.55; }
+    .web-external { display: grid; flex: 0 0 38px; place-items: center; width: 38px; height: 38px; color: #83eaff; border-radius: 10px; text-decoration: none; font-size: 16px; }
+    .web-external:hover { background: rgba(102,230,255,.08); }
+    .web-external[hidden] { display: none; }
+    .web-status { flex: 0 0 auto; margin: 0; padding: 0 4px 9px; color: #8794ad; font-size: 9px; line-height: 1.45; }
+    .web-frame-shell { position: relative; flex: 1 1 auto; min-height: 0; overflow: hidden; background: #fff; border: 1px solid rgba(157,177,219,.18); border-radius: 12px; }
+    .web-frame { display: block; width: 100%; height: 100%; background: #fff; border: 0; }
+    .web-placeholder {
+      position: absolute; inset: 0; display: grid; place-items: center; padding: 24px;
+      color: #aebbd3; background: radial-gradient(circle at 50% 30%, rgba(102,230,255,.07), transparent 45%), #090d17;
+      text-align: center;
+    }
+    .web-placeholder[hidden] { display: none; }
+    .web-placeholder h2 { margin: 0 0 8px; color: #edf2ff; font-size: 18px; letter-spacing: -.035em; }
+    .web-placeholder p { max-width: 470px; margin: 5px auto 0; font-size: 10px; line-height: 1.6; }
+    .web-placeholder-mark { margin-bottom: 14px; color: var(--cyan); font-size: 25px; }
     @media (max-width: 760px) {
-      .web-overlay { padding: 10px; }
-      .web-panel { padding: 17px; border-radius: 17px; }
+      .web-overlay { padding: 8px; }
+      .web-panel { height: calc(100dvh - 16px); padding: 8px; border-radius: 14px; }
+      .web-toolbar { gap: 6px; padding-bottom: 8px; }
+      .web-brand { display: none; }
     }
     @media (max-width: 390px) {
-      .web-form { align-items: stretch; flex-direction: column; }
-      .web-open-button { width: 100%; }
+      .web-control, .web-external { flex-basis: 34px; width: 34px; height: 34px; }
+      .web-form { gap: 5px; }
+      .web-address { min-height: 36px; padding: 0 8px; font-size: 10px; }
+      .web-open-button { min-height: 36px; padding: 0 9px; }
     }
 
     @keyframes surface-enter { from { opacity: 0; transform: translateY(9px); } to { opacity: 1; transform: translateY(0); } }
@@ -475,7 +493,7 @@
       <header class="topbar">
         <span class="topbar-label">PRIVATE WORKSPACE · ON DEVICE</span>
         <div class="topbar-actions">
-          <button class="web-button" id="webButton" type="button" aria-haspopup="dialog" aria-expanded="false" title="Open a website or search the web">Web</button>
+          <button class="web-button" id="webButton" type="button" aria-haspopup="dialog" aria-expanded="false" title="Browse websites inside MyChat">Browser</button>
           <span class="model-chip"><span aria-hidden="true"></span>SmolLM2 360M + Florence-2</span>
           <button class="top-load-button" id="topLoadButton" type="button">Load local models</button>
         </div>
@@ -548,21 +566,28 @@
     </main>
   </div>
 
-  <div class="web-overlay" id="webOverlay" role="dialog" aria-modal="true" aria-labelledby="webTitle" aria-describedby="webDescription" hidden>
+  <div class="web-overlay" id="webOverlay" role="dialog" aria-modal="true" aria-labelledby="webTitle" aria-describedby="webStatus" hidden>
     <section class="web-panel">
-      <header class="web-header">
-        <div>
-          <p class="web-kicker">STANDARD BROWSER ACCESS</p>
-          <h2 class="web-title" id="webTitle">Open the web</h2>
-          <p class="web-description" id="webDescription">Open a website or search in a new tab using your normal browser.</p>
-        </div>
-        <button class="web-close-button" id="closeWebButton" type="button" aria-label="Close web launcher and return to chat" title="Close · Esc">×</button>
+      <header class="web-toolbar">
+        <span class="web-brand" id="webTitle">IN-SITE BROWSER</span>
+        <form class="web-form" id="webForm">
+          <input class="web-address" id="webAddress" type="text" inputmode="url" autocomplete="url" spellcheck="false" placeholder="Enter a website or search" aria-label="Website address or search" required>
+          <button class="web-open-button" type="submit">Go</button>
+        </form>
+        <a class="web-external" id="webExternal" href="#" target="_blank" rel="noopener noreferrer" aria-label="Open current page in a new tab" title="Open externally" hidden>↗</a>
+        <button class="web-control" id="closeWebButton" type="button" aria-label="Close browser and return to chat" title="Close · Esc">×</button>
       </header>
-      <form class="web-form" id="webForm">
-        <input class="web-address" id="webAddress" type="text" inputmode="url" autocomplete="url" spellcheck="false" placeholder="example.com or search words" aria-label="Website address or search" required>
-        <button class="web-open-button" type="submit">Open ↗</button>
-      </form>
-      <p class="web-status" id="webStatus" role="status" aria-live="polite">Normal browser security and network restrictions still apply.</p>
+      <p class="web-status" id="webStatus" role="status" aria-live="polite">Pages load only when their site permits in-page viewing. Browser and network restrictions still apply.</p>
+      <div class="web-frame-shell">
+        <iframe class="web-frame" id="webFrame" title="Website content" src="about:blank" allow="fullscreen"></iframe>
+        <div class="web-placeholder" id="webPlaceholder">
+          <div>
+            <div class="web-placeholder-mark" aria-hidden="true">◎</div>
+            <h2>Browse inside MyChat</h2>
+            <p>Enter a website address or search above. Some sites block being shown inside other websites; use the external arrow when that happens.</p>
+          </div>
+        </div>
+      </div>
     </section>
   </div>
 
@@ -610,6 +635,9 @@
     const webForm = document.getElementById("webForm");
     const webAddress = document.getElementById("webAddress");
     const webStatus = document.getElementById("webStatus");
+    const webFrame = document.getElementById("webFrame");
+    const webPlaceholder = document.getElementById("webPlaceholder");
+    const webExternal = document.getElementById("webExternal");
     const closeWebButton = document.getElementById("closeWebButton");
 
     let textGenerator = null;
@@ -788,7 +816,10 @@
       webOverlay.hidden = false;
       webButton.setAttribute("aria-expanded", "true");
       webAddress.value = "";
-      webStatus.textContent = "Normal browser security and network restrictions still apply.";
+      webExternal.hidden = true;
+      webExternal.href = "#";
+      webPlaceholder.hidden = false;
+      webStatus.textContent = "Pages load only when their site permits in-page viewing. Browser and network restrictions still apply.";
       webAddress.focus();
     }
 
@@ -796,6 +827,11 @@
       if (webOverlay.hidden) return;
       webOverlay.hidden = true;
       webButton.setAttribute("aria-expanded", "false");
+      webFrame.src = "about:blank";
+      webAddress.value = "";
+      webExternal.hidden = true;
+      webExternal.href = "#";
+      webPlaceholder.hidden = false;
       messageInput.focus();
     }
 
@@ -837,16 +873,18 @@
         return;
       }
 
-      const link = document.createElement("a");
-      link.href = destination.url;
-      link.target = "_blank";
-      link.rel = "noopener noreferrer";
-      link.hidden = true;
-      document.body.appendChild(link);
-      link.click();
-      link.remove();
-      closeWebMenu();
+      webAddress.value = destination.url;
+      webExternal.href = destination.url;
+      webExternal.hidden = false;
+      webPlaceholder.hidden = true;
+      webStatus.textContent = "Loading inside MyChat. If the page stays blank or shows a frame-block message, open it externally with ↗.";
+      webFrame.src = destination.url;
     }
+
+    webFrame.addEventListener("load", function () {
+      if (webFrame.src === "about:blank") return;
+      webStatus.textContent = "The in-page view loaded or attempted to load. If it is blank or blocked, use ↗; the site or network may prevent embedding.";
+    });
 
     function cancelFastPreparationForCommand() {
       fastModeRevision++;
@@ -1511,7 +1549,7 @@
     });
     webOverlay.addEventListener("keydown", function (event) {
       if (event.key !== "Tab") return;
-      const focusable = Array.from(webOverlay.querySelectorAll('input:not([disabled]), button:not([disabled]), a[href]'))
+      const focusable = Array.from(webOverlay.querySelectorAll('input:not([disabled]), button:not([disabled]), a[href], iframe'))
         .filter(function (element) { return !element.hidden && element.getClientRects().length > 0; });
       if (!focusable.length) return;
       const first = focusable[0];
