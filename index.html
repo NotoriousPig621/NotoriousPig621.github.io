@@ -256,7 +256,7 @@
       <div class="sidebar-spacer"></div>
       <div class="sidebar-note">
         <strong>Runs in your browser.</strong>
-        Chat needs WebGPU. Models download from Hugging Face on first use; the image model loads when you attach a picture. Document readers load only when used. Your messages and file contents stay in this browser.
+        Chat needs WebGPU. Text and image models load automatically when the page opens; their files download on first visit and then use the browser cache. Document readers load only when needed. Your messages and file contents stay in this browser.
       </div>
     </aside>
 
@@ -330,7 +330,7 @@
             </div>
             <p class="fast-status" id="fastStatus" role="status" aria-live="polite" hidden></p>
           </form>
-          <p class="privacy-note">Attach images, PDFs, Office documents, or text files. Files are read in this tab; readers and models download on first use.</p>
+          <p class="privacy-note">Attach images, PDFs, Office documents, or text files. Models load when the page opens; document readers load only when needed. Files are read in this tab.</p>
         </div>
       </div>
     </main>
@@ -477,7 +477,7 @@
         progressFile.textContent = "First use downloads model files";
         try {
           await createTextModel();
-          setModelState("Text model ready · image model loads when needed", "ready");
+          setModelState("Text model ready · image model warming up", "ready");
           modelProgressWrap.hidden = true;
         } catch (error) {
           console.error("WebLLM local text model failed to load:", error);
@@ -501,7 +501,7 @@
         setModelState("Loading the local image model…", "loading");
         modelProgress.value = 0;
         progressMessage.textContent = "Preparing the local image model";
-        progressFile.textContent = "First image use downloads Florence-2";
+        progressFile.textContent = "Loading Florence-2 · downloading if needed";
         try {
           const useGpu = Boolean(navigator.gpu);
           try {
@@ -1081,9 +1081,22 @@
       }
     }
 
-    function loadModelsFromButton() {
-      const action = textGenerator ? loadVisionModel() : loadModels();
-      action.catch(function () {});
+    async function preloadModelsOnOpen() {
+      try {
+        await loadModels();
+        await loadVisionModel();
+      } catch (error) {
+        console.error("Automatic local model preload failed:", error);
+      }
+    }
+
+    async function loadModelsFromButton() {
+      try {
+        await loadModels();
+        await loadVisionModel();
+      } catch (error) {
+        console.error("Local model retry failed:", error);
+      }
     }
 
     topLoadButton.addEventListener("click", loadModelsFromButton);
@@ -1145,6 +1158,7 @@
     });
 
     updateSendButton();
+    void preloadModelsOnOpen();
   </script>
 </body>
 </html>
