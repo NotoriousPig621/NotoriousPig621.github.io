@@ -239,6 +239,17 @@
     }
     .bubble.is-loading { color: #98a7c2; }
     .bubble.is-error { color: var(--danger); background: rgba(73,24,38,.44); border-color: rgba(255,154,171,.24); }
+    .message-actions { display: flex; align-items: center; gap: 7px; margin: 8px 2px 0; opacity: .76; transition: opacity .28s ease; }
+    .message-actions[hidden] { display: none; }
+    .message-content:hover .message-actions, .message-content:focus-within .message-actions { opacity: 1; }
+    .message-action {
+      min-height: 27px; padding: 0 9px; color: #93a2bd; background: rgba(255,255,255,.025);
+      border: 1px solid rgba(157,177,219,.13); border-radius: 8px; font-size: 9px; font-weight: 700;
+      transition: transform .28s var(--motion-smooth), color .28s ease, background .3s var(--motion-smooth), border-color .3s var(--motion-smooth), box-shadow .3s var(--motion-smooth);
+    }
+    .message-action:hover:not(:disabled) { transform: translateY(-1px); color: var(--cyan); background: rgba(102,230,255,.055); border-color: rgba(102,230,255,.28); box-shadow: 0 6px 17px rgba(102,230,255,.07); }
+    .message-action:disabled { cursor: default; opacity: .42; }
+    @media (hover: none) { .message-actions { opacity: 1; } }
     .message-image { display: block; max-width: min(280px, 100%); max-height: 220px; margin: 0 0 8px auto; border: 1px solid rgba(157,177,219,.2); border-radius: 13px; object-fit: contain; background: #0c101b; }
 
     .model-progress { width: min(100%, 840px); margin: 0 auto 10px; padding: 10px 13px; background: rgba(17,22,36,.76); border: 1px solid rgba(157,177,219,.12); border-radius: 13px; animation: soft-enter .4s var(--motion-smooth) both; }
@@ -723,10 +734,74 @@
       if (state) bubble.classList.add(state);
       bubble.textContent = text;
       content.appendChild(bubble);
+      if (role === "assistant") {
+        const actions = document.createElement("div");
+        actions.className = "message-actions";
+        actions.hidden = Boolean(state);
+
+        const copyButton = document.createElement("button");
+        copyButton.className = "message-action";
+        copyButton.type = "button";
+        copyButton.textContent = "Copy";
+        copyButton.setAttribute("aria-label", "Copy response");
+        copyButton.addEventListener("click", async function () {
+          try {
+            await copyTextToClipboard(bubble.textContent || "");
+            copyButton.textContent = "Copied";
+          } catch (error) {
+            copyButton.textContent = "Copy unavailable";
+          }
+          window.setTimeout(function () { copyButton.textContent = "Copy"; }, 1400);
+        });
+
+        const nextStepsButton = document.createElement("button");
+        nextStepsButton.className = "message-action";
+        nextStepsButton.type = "button";
+        nextStepsButton.textContent = "Next steps";
+        nextStepsButton.setAttribute("aria-label", "Turn this response into next steps");
+        nextStepsButton.addEventListener("click", function () {
+          const answer = (bubble.textContent || "").trim();
+          const excerpt = answer.slice(0, 1800);
+          messageInput.value = "Turn this into a short, ordered action plan with one clear first step:\n\n"
+            + excerpt + (answer.length > excerpt.length ? "\n[Answer excerpt]" : "");
+          updateSendButton();
+          scheduleFastPreparation();
+          messageInput.focus();
+        });
+
+        actions.append(copyButton, nextStepsButton);
+        content.appendChild(actions);
+      }
       row.append(avatar, content);
       conversation.appendChild(row);
       conversation.scrollTop = conversation.scrollHeight;
       return bubble;
+    }
+
+    async function copyTextToClipboard(text) {
+      if (navigator.clipboard && navigator.clipboard.writeText) {
+        try {
+          await navigator.clipboard.writeText(text);
+          return;
+        } catch (error) {
+          // Continue with the selection-based fallback.
+        }
+      }
+      const field = document.createElement("textarea");
+      field.value = text;
+      field.setAttribute("readonly", "");
+      field.style.position = "fixed";
+      field.style.opacity = "0";
+      field.style.pointerEvents = "none";
+      document.body.appendChild(field);
+      let copied = false;
+      try {
+        field.select();
+        copied = document.execCommand("copy");
+      } finally {
+        field.remove();
+      }
+      if (!copied) throw new Error("Clipboard access is unavailable.");
     }
 
     function chooseVisionTask(prompt) {
