@@ -395,6 +395,7 @@
     .web-results-footer { margin-top: 24px; padding-top: 16px; color: #8794ad; border-top: 1px solid rgba(157,177,219,.12); font-size: 9px; line-height: 1.6; }
     .web-google-link { display: inline-flex; margin-top: 10px; padding: 10px 13px; color: #09100c; background: linear-gradient(100deg, var(--green), #8ef3cf); border-radius: 10px; font-size: 10px; font-weight: 800; text-decoration: none; }
     .web-google-link:hover { filter: brightness(1.06); }
+    .web-google-link[hidden] { display: none; }
     @media (max-width: 600px) { .web-results { padding: 22px 16px; } .web-related-grid { grid-template-columns: 1fr; } }
     @media (max-width: 760px) {
       .web-overlay { padding: 8px; }
@@ -609,6 +610,7 @@
             <div class="web-placeholder-mark" aria-hidden="true">◎</div>
             <h2>Browse inside MyChat</h2>
             <p>Enter a website address or search above. Some sites block being shown inside other websites; use the external arrow when that happens.</p>
+            <a class="web-google-link" id="webBlockedOpen" href="#" target="_blank" rel="noopener noreferrer" hidden>Open Poki in a new tab ↗</a>
           </div>
         </div>
       </div>
@@ -662,6 +664,7 @@
     const webFrame = document.getElementById("webFrame");
     const webResults = document.getElementById("webResults");
     const webPlaceholder = document.getElementById("webPlaceholder");
+    const webBlockedOpen = document.getElementById("webBlockedOpen");
     const webExternal = document.getElementById("webExternal");
     const closeWebButton = document.getElementById("closeWebButton");
 
@@ -838,6 +841,13 @@
       conversation.hidden = !visible;
     }
 
+    function resetWebPlaceholder() {
+      webPlaceholder.querySelector("h2").textContent = "Browse inside MyChat";
+      webPlaceholder.querySelector("p").textContent = "Enter a website address or search above. Some sites block being shown inside other websites; use the external arrow when that happens.";
+      webBlockedOpen.href = "#";
+      webBlockedOpen.hidden = true;
+    }
+
     function cancelWebSearch() {
       webSearchRevision++;
       if (webSearchController) {
@@ -858,6 +868,7 @@
       webResults.replaceChildren();
       webFrame.hidden = false;
       webFrame.src = "about:blank";
+      resetWebPlaceholder();
       webPlaceholder.hidden = false;
       webStatus.textContent = "Pages load only when their site permits in-page viewing. Browser and network restrictions still apply.";
       webAddress.focus();
@@ -875,6 +886,7 @@
       webAddress.value = "";
       webExternal.hidden = true;
       webExternal.href = "#";
+      resetWebPlaceholder();
       webPlaceholder.hidden = true;
       messageInput.focus();
     }
@@ -1059,6 +1071,15 @@
       }
     }
 
+    function isPokiAddress(address) {
+      try {
+        const host = new URL(address).hostname.toLowerCase();
+        return host === "poki.com" || host.endsWith(".poki.com");
+      } catch (_) {
+        return false;
+      }
+    }
+
     function openWebDestination() {
       const destination = resolveWebDestination(webAddress.value);
       if (!destination.url && !destination.query) {
@@ -1074,6 +1095,26 @@
         webExternal.setAttribute("aria-label", "Open full Google search results in a new tab");
         webExternal.title = "Open full Google results in a new tab";
         void searchDuckDuckGo(destination.query, googleUrl);
+        return;
+      }
+
+      if (isPokiAddress(destination.url)) {
+        cancelWebSearch();
+        webAddress.value = destination.url;
+        webExternal.href = destination.url;
+        webExternal.hidden = false;
+        webExternal.setAttribute("aria-label", "Open Poki in a new tab");
+        webExternal.title = "Open Poki in a new tab";
+        webResults.hidden = true;
+        webResults.replaceChildren();
+        webFrame.src = "about:blank";
+        webFrame.hidden = true;
+        webPlaceholder.querySelector("h2").textContent = "Poki opens in a separate tab";
+        webPlaceholder.querySelector("p").textContent = "Poki blocks its pages from being embedded inside other websites, so this in-page panel cannot run its games. Open Poki in a new tab to use the official site.";
+        webBlockedOpen.href = destination.url;
+        webBlockedOpen.hidden = false;
+        webPlaceholder.hidden = false;
+        webStatus.textContent = "Poki blocks in-page embedding. Use the button below to open the official site in a new tab.";
         return;
       }
 
