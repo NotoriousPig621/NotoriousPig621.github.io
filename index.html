@@ -1284,6 +1284,8 @@
         }
         chatHistory[chatHistory.length - 1].content = result.userContent;
         reply.classList.remove("is-loading");
+        const replyActions = reply.closest(".message").querySelector(".message-actions");
+        if (replyActions) replyActions.hidden = false;
         reply.textContent = result.answer;
         chatHistory.push({ role: "assistant", content: result.answer });
         chatRevision++;
