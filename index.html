@@ -241,7 +241,7 @@
         </div>
         <button class="load-button" id="sidebarLoadButton" type="button">Load local models</button>
         <p class="model-detail">
-          Text: <a href="https://huggingface.co/Xenova/flan-t5-small" target="_blank" rel="noopener noreferrer">Flan-T5 small · Apache 2.0</a><br>
+          Text: <a href="https://huggingface.co/mlc-ai/SmolLM2-360M-Instruct-q4f16_1-MLC" target="_blank" rel="noopener noreferrer">SmolLM2 360M · Apache 2.0</a><br>
           Images: <a href="https://huggingface.co/onnx-community/Florence-2-base-ft" target="_blank" rel="noopener noreferrer">Florence-2 base</a>
         </p>
       </div>
@@ -249,7 +249,7 @@
       <div class="sidebar-spacer"></div>
       <div class="sidebar-note">
         <strong>Runs in your browser.</strong>
-        Model files download from Hugging Face when needed. The image model downloads the first time you attach a picture. Your messages and images are processed on this device.
+        Chat needs WebGPU. Model files download from Hugging Face on first use; the image model downloads when you attach a picture. Your messages and images stay on this device.
       </div>
     </aside>
 
@@ -257,7 +257,7 @@
       <header class="topbar">
         <span class="topbar-label">Personal chat · runs on your device</span>
         <div class="topbar-actions">
-          <span class="model-chip"><span aria-hidden="true"></span>Flan-T5 small + Florence-2</span>
+          <span class="model-chip"><span aria-hidden="true"></span>SmolLM2 360M + Florence-2</span>
           <button class="top-load-button" id="topLoadButton" type="button">Load local models</button>
         </div>
       </header>
@@ -323,8 +323,9 @@
   </div>
 
   <script type="module">
-    const TEXT_MODEL = "Xenova/flan-t5-small";
+    const TEXT_MODEL = "SmolLM2-360M-Instruct-q4f16_1-MLC";
     const VISION_MODEL = "onnx-community/Florence-2-base-ft";
+    const WEBLLM_URL = "https://cdn.jsdelivr.net/npm/@mlc-ai/web-llm@0.2.89/lib/index.js";
     const TRANSFORMERS_URL = "https://cdn.jsdelivr.net/npm/@huggingface/transformers@3.8.1";
 
     const topLoadButton = document.getElementById("topLoadButton");
@@ -350,11 +351,9 @@
     let visionModel = null;
     let visionProcessor = null;
     let loadImage = null;
-    let transformerRuntime = null;
+    let visionRuntime = null;
     let loadPromise = null;
     let visionLoadPromise = null;
-    let inferenceDevice = "wasm";
-    let inferenceDtype = "q4";
     let chatHistory = [];
     let isSending = false;
     let selectedImage = null;
@@ -394,21 +393,39 @@
       }
     }
 
-    async function createTextModel(device, dtype) {
-      const runtime = await import(TRANSFORMERS_URL);
-      const progressOptions = { device: device, dtype: dtype, progress_callback: updateProgress };
-      textGenerator = await runtime.pipeline("text2text-generation", TEXT_MODEL, progressOptions);
-      transformerRuntime = runtime;
-      inferenceDevice = device;
-      inferenceDtype = dtype;
+    function updateTextModelProgress(report) {
+      if (!report) return;
+      const raw = Number(report.progress);
+      if (Number.isFinite(raw)) {
+        const percent = Math.max(0, Math.min(100, Math.round(raw <= 1 ? raw * 100 : raw)));
+        modelProgress.value = percent;
+        progressFile.textContent = percent + "%";
+      }
+      if (typeof report.text === "string" && report.text.trim()) {
+        progressMessage.textContent = report.text;
+      }
+    }
+
+    async function createTextModel() {
+      if (!navigator.gpu) {
+        throw new Error("This browser does not support WebGPU. Try a current desktop browser with hardware acceleration enabled.");
+      }
+      const adapter = await navigator.gpu.requestAdapter();
+      if (!adapter) {
+        throw new Error("No WebGPU graphics adapter is available in this browser.");
+      }
+      const runtime = await import(WEBLLM_URL);
+      textGenerator = await runtime.CreateMLCEngine(TEXT_MODEL, {
+        initProgressCallback: updateTextModelProgress
+      });
     }
 
     async function createVisionModel(device, dtype) {
-      const runtime = transformerRuntime || await import(TRANSFORMERS_URL);
+      if (!visionRuntime) visionRuntime = await import(TRANSFORMERS_URL);
       const progressOptions = { device: device, dtype: dtype, progress_callback: updateProgress };
-      visionModel = await runtime.Florence2ForConditionalGeneration.from_pretrained(VISION_MODEL, progressOptions);
-      visionProcessor = await runtime.AutoProcessor.from_pretrained(VISION_MODEL, { progress_callback: updateProgress });
-      loadImage = runtime.load_image;
+      visionModel = await visionRuntime.Florence2ForConditionalGeneration.from_pretrained(VISION_MODEL, progressOptions);
+      visionProcessor = await visionRuntime.AutoProcessor.from_pretrained(VISION_MODEL, { progress_callback: updateProgress });
+      loadImage = visionRuntime.load_image;
     }
 
     async function loadModels() {
@@ -416,30 +433,18 @@
       if (loadPromise) return loadPromise;
 
       loadPromise = (async function () {
-        setModelState("Loading the compact text model…", "loading");
+        setModelState("Loading SmolLM2 on this device…", "loading");
         modelProgress.value = 0;
-        progressMessage.textContent = "Preparing the local text model";
-        progressFile.textContent = "First load downloads model files";
+        progressMessage.textContent = "Starting the local text model";
+        progressFile.textContent = "First use downloads model files";
         try {
-          const useGpu = Boolean(navigator.gpu);
-          const device = useGpu ? "webgpu" : "wasm";
-          const dtype = useGpu ? "q4f16" : "q4";
-          try {
-            await createTextModel(device, dtype);
-          } catch (gpuError) {
-            if (!useGpu) throw gpuError;
-            textGenerator = null;
-            transformerRuntime = null;
-            setModelState("GPU text model failed; retrying with browser CPU…", "loading");
-            await createTextModel("wasm", "q4");
-          }
+          await createTextModel();
           setModelState("Text model ready · image model loads when needed", "ready");
           modelProgressWrap.hidden = true;
         } catch (error) {
-          console.error("Local text model load failed:", error);
+          console.error("WebLLM local text model failed to load:", error);
           textGenerator = null;
-          transformerRuntime = null;
-          setModelState("Could not load — click to retry", "error");
+          setModelState("Could not load — check WebGPU support and retry", "error");
           modelProgressWrap.hidden = true;
           throw error;
         } finally {
@@ -460,10 +465,11 @@
         progressMessage.textContent = "Preparing the local image model";
         progressFile.textContent = "First image use downloads Florence-2";
         try {
+          const useGpu = Boolean(navigator.gpu);
           try {
-            await createVisionModel(inferenceDevice, inferenceDtype);
+            await createVisionModel(useGpu ? "webgpu" : "wasm", useGpu ? "q4f16" : "q4");
           } catch (gpuError) {
-            if (inferenceDevice !== "webgpu") throw gpuError;
+            if (!useGpu) throw gpuError;
             visionModel = null;
             visionProcessor = null;
             loadImage = null;
@@ -473,6 +479,7 @@
           setModelState("Text and image models ready", "ready");
           modelProgressWrap.hidden = true;
         } catch (error) {
+          console.error("Florence-2 image model failed to load:", error);
           visionModel = null;
           visionProcessor = null;
           loadImage = null;
@@ -572,23 +579,14 @@
       }
     }
 
-    function makePrompt(history) {
-      const turns = history.slice(-6).map(function (message) {
-        const speaker = message.role === "user" ? "User" : "Assistant";
-        return speaker + ": " + String(message.content).slice(0, 1200);
-      }).join("\n");
-      return "You are a helpful, concise assistant. Use image notes as imperfect observations and be honest about uncertainty. Do not show private reasoning. Continue this conversation and answer the user's latest message.\n\n" + turns + "\nAssistant:";
-    }
-
-    function extractGeneratedText(result, prompt) {
-      let text = result && result[0] ? result[0].generated_text : "";
-      if (Array.isArray(text)) {
-        const last = text[text.length - 1];
-        text = last && typeof last.content === "string" ? last.content : "";
-      }
-      if (typeof text !== "string") return "";
-      if (text.indexOf(prompt) === 0) text = text.slice(prompt.length);
-      return text.replace(/<\|im_end\|>[\s\S]*$/, "").replace(/<\|im_start\|>[\s\S]*$/, "").trim();
+    function makeMessages(history) {
+      const systemMessage = "You are a helpful, concise assistant. You run locally in the user's browser. Use image notes as imperfect observations and be honest about uncertainty. Keep answers clear and short.";
+      return [
+        { role: "system", content: systemMessage },
+        ...history.slice(-8).map(function (message) {
+          return { role: message.role, content: message.content };
+        })
+      ];
     }
 
     function clearSelectedImage(revokeUrl) {
@@ -653,14 +651,19 @@
           chatHistory[chatHistory.length - 1].content = turnContent;
         }
         reply.textContent = "Thinking on this device…";
-        const prompt = makePrompt(chatHistory);
-        const generated = await textGenerator(prompt, {
-          max_new_tokens: 180,
-          do_sample: true,
+        const generated = await textGenerator.chat.completions.create({
+          messages: makeMessages(chatHistory),
+          max_tokens: 180,
           temperature: 0.7,
-          top_p: 0.9
+          top_p: 0.9,
+          stream: false
         });
-        const answer = extractGeneratedText(generated, prompt);
+        const rawAnswer = generated && generated.choices && generated.choices[0]
+          ? generated.choices[0].message.content
+          : "";
+        const answer = (typeof rawAnswer === "string" ? rawAnswer : "")
+          .replace(/<think>[\\s\\S]*?<\\/think>/g, "")
+          .trim();
         if (!answer) throw new Error("The model returned no text. Try a shorter prompt.");
         reply.classList.remove("is-loading");
         reply.textContent = answer;
@@ -678,8 +681,13 @@
       }
     }
 
-    topLoadButton.addEventListener("click", function () { loadModels().catch(function () {}); });
-    sidebarLoadButton.addEventListener("click", function () { loadModels().catch(function () {}); });
+    function loadModelsFromButton() {
+      const action = textGenerator ? loadVisionModel() : loadModels();
+      action.catch(function () {});
+    }
+
+    topLoadButton.addEventListener("click", loadModelsFromButton);
+    sidebarLoadButton.addEventListener("click", loadModelsFromButton);
     document.getElementById("attachButton").addEventListener("click", function () { imageInput.click(); });
     imageInput.addEventListener("change", function () { updateSelectedImage(imageInput.files && imageInput.files[0]); });
     document.getElementById("removeImageButton").addEventListener("click", function () { clearSelectedImage(true); });
