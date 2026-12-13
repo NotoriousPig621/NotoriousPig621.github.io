@@ -373,6 +373,29 @@
     .web-placeholder h2 { margin: 0 0 8px; color: #edf2ff; font-size: 18px; letter-spacing: -.035em; }
     .web-placeholder p { max-width: 470px; margin: 5px auto 0; font-size: 10px; line-height: 1.6; }
     .web-placeholder-mark { margin-bottom: 14px; color: var(--cyan); font-size: 25px; }
+    .web-results {
+      width: 100%; height: 100%; overflow: auto; padding: clamp(22px, 5vw, 56px);
+      color: #e7edf8; background: radial-gradient(ellipse at 50% 0%, rgba(102,230,255,.08), transparent 48%), #090d17;
+      scrollbar-color: #313a52 transparent; scrollbar-width: thin;
+    }
+    .web-results[hidden] { display: none; }
+    .web-results-content { width: min(100%, 850px); margin: 0 auto; animation: soft-enter .35s var(--motion-smooth) both; }
+    .web-results-kicker { margin: 0 0 10px; color: var(--cyan); font-size: 9px; font-weight: 800; letter-spacing: .16em; text-transform: uppercase; }
+    .web-results h2 { margin: 0; color: #f3f5ff; font-size: clamp(26px, 4vw, 38px); font-weight: 650; letter-spacing: -.045em; line-height: 1.12; overflow-wrap: anywhere; }
+    .web-answer-card { margin-top: 22px; padding: clamp(17px, 3vw, 25px); background: linear-gradient(145deg, rgba(24,31,48,.94), rgba(14,19,31,.94)); border: 1px solid rgba(157,177,219,.17); border-radius: 16px; box-shadow: inset 0 1px rgba(255,255,255,.04), 0 16px 40px rgba(0,0,0,.18); }
+    .web-answer-label { margin: 0 0 10px; color: #98a6c0; font-size: 9px; font-weight: 800; letter-spacing: .13em; text-transform: uppercase; }
+    .web-answer-text { margin: 0; color: #d8e2f2; font-size: 14px; line-height: 1.8; white-space: pre-wrap; overflow-wrap: anywhere; }
+    .web-source-link { display: inline-flex; margin-top: 14px; color: var(--cyan); font-size: 10px; font-weight: 750; text-decoration: none; }
+    .web-source-link:hover { text-decoration: underline; text-underline-offset: 3px; }
+    .web-related-section { margin-top: 26px; }
+    .web-related-section h3 { margin: 0 0 11px; color: #aebbd3; font-size: 10px; font-weight: 800; letter-spacing: .12em; text-transform: uppercase; }
+    .web-related-grid { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 9px; }
+    .web-related-link { display: block; min-width: 0; padding: 13px 14px; color: #c9d5e9; background: rgba(255,255,255,.025); border: 1px solid rgba(157,177,219,.13); border-radius: 12px; font-size: 10px; line-height: 1.55; text-decoration: none; transition: transform .28s var(--motion-smooth), border-color .28s ease, background .28s ease; }
+    .web-related-link:hover { transform: translateY(-2px); color: #f1f6ff; background: rgba(102,230,255,.05); border-color: rgba(102,230,255,.28); }
+    .web-results-footer { margin-top: 24px; padding-top: 16px; color: #8794ad; border-top: 1px solid rgba(157,177,219,.12); font-size: 9px; line-height: 1.6; }
+    .web-google-link { display: inline-flex; margin-top: 10px; padding: 10px 13px; color: #09100c; background: linear-gradient(100deg, var(--green), #8ef3cf); border-radius: 10px; font-size: 10px; font-weight: 800; text-decoration: none; }
+    .web-google-link:hover { filter: brightness(1.06); }
+    @media (max-width: 600px) { .web-results { padding: 22px 16px; } .web-related-grid { grid-template-columns: 1fr; } }
     @media (max-width: 760px) {
       .web-overlay { padding: 8px; }
       .web-panel { height: calc(100dvh - 16px); padding: 8px; border-radius: 14px; }
@@ -580,6 +603,7 @@
       <p class="web-status" id="webStatus" role="status" aria-live="polite">Pages load only when their site permits in-page viewing. Browser and network restrictions still apply.</p>
       <div class="web-frame-shell">
         <iframe class="web-frame" id="webFrame" title="Website content" src="about:blank" allow="fullscreen"></iframe>
+        <div class="web-results" id="webResults" aria-live="polite" hidden></div>
         <div class="web-placeholder" id="webPlaceholder">
           <div>
             <div class="web-placeholder-mark" aria-hidden="true">◎</div>
@@ -636,6 +660,7 @@
     const webAddress = document.getElementById("webAddress");
     const webStatus = document.getElementById("webStatus");
     const webFrame = document.getElementById("webFrame");
+    const webResults = document.getElementById("webResults");
     const webPlaceholder = document.getElementById("webPlaceholder");
     const webExternal = document.getElementById("webExternal");
     const closeWebButton = document.getElementById("closeWebButton");
@@ -660,6 +685,8 @@
     let pendingFastPreparation = null;
     let preparedReply = null;
     let chatRevision = 0;
+    let webSearchController = null;
+    let webSearchRevision = 0;
     let attachmentRevision = 0;
 
     function setModelState(message, state) {
@@ -811,13 +838,26 @@
       conversation.hidden = !visible;
     }
 
+    function cancelWebSearch() {
+      webSearchRevision++;
+      if (webSearchController) {
+        webSearchController.abort();
+        webSearchController = null;
+      }
+    }
+
     function openWebMenu() {
       if (!webOverlay.hidden) return;
+      cancelWebSearch();
       webOverlay.hidden = false;
       webButton.setAttribute("aria-expanded", "true");
       webAddress.value = "";
       webExternal.hidden = true;
       webExternal.href = "#";
+      webResults.hidden = true;
+      webResults.replaceChildren();
+      webFrame.hidden = false;
+      webFrame.src = "about:blank";
       webPlaceholder.hidden = false;
       webStatus.textContent = "Pages load only when their site permits in-page viewing. Browser and network restrictions still apply.";
       webAddress.focus();
@@ -825,13 +865,17 @@
 
     function closeWebMenu() {
       if (webOverlay.hidden) return;
+      cancelWebSearch();
       webOverlay.hidden = true;
       webButton.setAttribute("aria-expanded", "false");
       webFrame.src = "about:blank";
+      webFrame.hidden = false;
+      webResults.hidden = true;
+      webResults.replaceChildren();
       webAddress.value = "";
       webExternal.hidden = true;
       webExternal.href = "#";
-      webPlaceholder.hidden = false;
+      webPlaceholder.hidden = true;
       messageInput.focus();
     }
 
@@ -862,27 +906,193 @@
         }
       }
 
-      return { url: "https://www.google.com/search?q=" + encodeURIComponent(value) };
+      return { query: value };
+    }
+
+    function createWebResultLink(label, address, className) {
+      if (typeof address !== "string" || !address) return null;
+      try {
+        const url = new URL(address);
+        if (url.protocol !== "https:" && url.protocol !== "http:") return null;
+        const link = document.createElement("a");
+        link.className = className || "web-source-link";
+        link.href = url.href;
+        link.target = "_blank";
+        link.rel = "noopener noreferrer";
+        link.textContent = label;
+        return link;
+      } catch (_) {
+        return null;
+      }
+    }
+
+    function collectQuickTopics(items, output) {
+      (items || []).forEach(function (item) {
+        if (output.length >= 6 || !item) return;
+        if (Array.isArray(item.Topics)) {
+          collectQuickTopics(item.Topics, output);
+        } else if (typeof item.Text === "string" && item.FirstURL) {
+          output.push({ text: item.Text, url: item.FirstURL });
+        }
+      });
+    }
+
+    function renderQuickAnswer(data, query, googleUrl) {
+      webResults.replaceChildren();
+      const content = document.createElement("div");
+      content.className = "web-results-content";
+
+      const kicker = document.createElement("p");
+      kicker.className = "web-results-kicker";
+      kicker.textContent = "QUICK ANSWER";
+      content.appendChild(kicker);
+
+      const heading = document.createElement("h2");
+      heading.textContent = String(data.Heading || query);
+      content.appendChild(heading);
+
+      const answerText = String(data.AbstractText || data.Answer || data.Definition || "").trim();
+      const answerCard = document.createElement("article");
+      answerCard.className = "web-answer-card";
+      const answerLabel = document.createElement("p");
+      answerLabel.className = "web-answer-label";
+      answerLabel.textContent = answerText ? "Instant answer" : "No instant summary available";
+      answerCard.appendChild(answerLabel);
+      const answer = document.createElement("p");
+      answer.className = "web-answer-text";
+      answer.textContent = answerText || ("DuckDuckGo did not return a quick summary for “" + query + "”. Open full web results to explore this topic.");
+      answerCard.appendChild(answer);
+
+      const sourceLink = createWebResultLink("Read the source ↗", data.AbstractURL, "web-source-link");
+      if (sourceLink) answerCard.appendChild(sourceLink);
+      content.appendChild(answerCard);
+
+      const topics = [];
+      collectQuickTopics(data.RelatedTopics, topics);
+      if (topics.length) {
+        const relatedSection = document.createElement("section");
+        relatedSection.className = "web-related-section";
+        const relatedHeading = document.createElement("h3");
+        relatedHeading.textContent = "Related topics";
+        relatedSection.appendChild(relatedHeading);
+        const relatedGrid = document.createElement("div");
+        relatedGrid.className = "web-related-grid";
+        topics.forEach(function (topic) {
+          const link = createWebResultLink(topic.text, topic.url, "web-related-link");
+          if (link) relatedGrid.appendChild(link);
+        });
+        if (relatedGrid.childElementCount) {
+          relatedSection.appendChild(relatedGrid);
+          content.appendChild(relatedSection);
+        }
+      }
+
+      const footer = document.createElement("div");
+      footer.className = "web-results-footer";
+      footer.textContent = "Quick answers come from DuckDuckGo Instant Answer. Your search terms were sent to DuckDuckGo. Full Google results open in a new tab.";
+      const googleLink = createWebResultLink("Open full Google results ↗", googleUrl, "web-google-link");
+      if (googleLink) footer.appendChild(googleLink);
+      content.appendChild(footer);
+      webResults.appendChild(content);
+      return Boolean(answerText);
+    }
+
+    async function searchDuckDuckGo(query, googleUrl) {
+      cancelWebSearch();
+      const searchId = webSearchRevision;
+      const controller = new AbortController();
+      webSearchController = controller;
+      const endpoint = new URL("https://api.duckduckgo.com/");
+      endpoint.searchParams.set("q", query);
+      endpoint.searchParams.set("format", "json");
+      endpoint.searchParams.set("no_html", "1");
+      endpoint.searchParams.set("skip_disambig", "1");
+
+      webStatus.textContent = "Searching DuckDuckGo Instant Answer. Your search terms are sent to DuckDuckGo; full Google results open in a new tab.";
+      webResults.hidden = false;
+      webResults.replaceChildren();
+      webFrame.hidden = true;
+      webFrame.src = "about:blank";
+      webPlaceholder.hidden = true;
+
+      const loading = document.createElement("div");
+      loading.className = "web-results-content";
+      const loadingTitle = document.createElement("p");
+      loadingTitle.className = "web-results-kicker";
+      loadingTitle.textContent = "LOOKING UP YOUR SEARCH";
+      loading.appendChild(loadingTitle);
+      const loadingCopy = document.createElement("p");
+      loadingCopy.className = "web-answer-text";
+      loadingCopy.textContent = "Fetching a quick answer…";
+      loading.appendChild(loadingCopy);
+      webResults.appendChild(loading);
+
+      try {
+        const response = await fetch(endpoint.href, { mode: "cors", signal: controller.signal });
+        if (!response.ok) throw new Error("DuckDuckGo returned status " + response.status);
+        const data = await response.json();
+        if (searchId !== webSearchRevision || webOverlay.hidden) return;
+        const hasAnswer = renderQuickAnswer(data, query, googleUrl);
+        webStatus.textContent = hasAnswer
+          ? "Quick answer loaded from DuckDuckGo Instant Answer. Your search terms were sent to DuckDuckGo; full Google results open in a new tab."
+          : "No quick summary was found. Your search terms were sent to DuckDuckGo; open full Google results in a new tab.";
+      } catch (error) {
+        if (error && error.name === "AbortError") return;
+        if (searchId !== webSearchRevision || webOverlay.hidden) return;
+        webResults.replaceChildren();
+        const errorCard = document.createElement("div");
+        errorCard.className = "web-results-content";
+        const errorTitle = document.createElement("p");
+        errorTitle.className = "web-results-kicker";
+        errorTitle.textContent = "QUICK ANSWER UNAVAILABLE";
+        errorCard.appendChild(errorTitle);
+        const errorCopy = document.createElement("p");
+        errorCopy.className = "web-answer-text";
+        errorCopy.textContent = "DuckDuckGo Instant Answer could not be reached. Your search terms were sent to DuckDuckGo. You can still open the full Google results.";
+        errorCard.appendChild(errorCopy);
+        const googleLink = createWebResultLink("Open full Google results ↗", googleUrl, "web-google-link");
+        if (googleLink) errorCard.appendChild(googleLink);
+        webResults.appendChild(errorCard);
+        webStatus.textContent = "The quick answer service is unavailable. Full Google results are available in a new tab.";
+      } finally {
+        if (webSearchController === controller) webSearchController = null;
+      }
     }
 
     function openWebDestination() {
       const destination = resolveWebDestination(webAddress.value);
-      if (!destination.url) {
+      if (!destination.url && !destination.query) {
         webStatus.textContent = destination.error;
         webAddress.focus();
         return;
       }
 
+      if (destination.query) {
+        const googleUrl = "https://www.google.com/search?q=" + encodeURIComponent(destination.query);
+        webExternal.href = googleUrl;
+        webExternal.hidden = false;
+        webExternal.setAttribute("aria-label", "Open full Google search results in a new tab");
+        webExternal.title = "Open full Google results in a new tab";
+        void searchDuckDuckGo(destination.query, googleUrl);
+        return;
+      }
+
+      cancelWebSearch();
       webAddress.value = destination.url;
       webExternal.href = destination.url;
       webExternal.hidden = false;
+      webExternal.setAttribute("aria-label", "Open current page in a new tab");
+      webExternal.title = "Open current page in a new tab";
+      webResults.hidden = true;
+      webResults.replaceChildren();
+      webFrame.hidden = false;
       webPlaceholder.hidden = true;
       webStatus.textContent = "Loading inside MyChat. If the page stays blank or shows a frame-block message, open it externally with ↗.";
       webFrame.src = destination.url;
     }
 
     webFrame.addEventListener("load", function () {
-      if (webFrame.src === "about:blank") return;
+      if (webFrame.src === "about:blank" || webFrame.hidden) return;
       webStatus.textContent = "The in-page view loaded or attempted to load. If it is blank or blocked, use ↗; the site or network may prevent embedding.";
     });
 
