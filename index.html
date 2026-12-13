@@ -436,6 +436,7 @@
           setModelState("Text model ready · image model loads when needed", "ready");
           modelProgressWrap.hidden = true;
         } catch (error) {
+          console.error("Local text model load failed:", error);
           textGenerator = null;
           transformerRuntime = null;
           setModelState("Could not load — click to retry", "error");
@@ -667,7 +668,8 @@
       } catch (error) {
         reply.classList.remove("is-loading");
         reply.classList.add("is-error");
-        const detail = error && error.message ? error.message : "Unknown model error.";
+        console.error("Local model request failed:", error);
+        const detail = error && error.message ? error.message : String(error || "Unknown model error.");
         reply.textContent = "The local model could not finish: " + detail + " Check your connection for the first download, then try again.";
       } finally {
         isSending = false;
