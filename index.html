@@ -178,6 +178,10 @@
     .compose-toolbar { display: flex; justify-content: space-between; align-items: center; gap: 12px; }
     .toolbar-left, .toolbar-right { display: flex; align-items: center; gap: 9px; min-width: 0; }
     .compose-note { color: #969d95; font-size: 10px; }
+    .fast-mode-toggle { display: inline-flex; align-items: center; gap: 5px; color: #748074; font-size: 10px; white-space: nowrap; cursor: pointer; }
+    .fast-mode-toggle input { width: 12px; height: 12px; margin: 0; accent-color: var(--green); }
+    .fast-status { margin: 6px 2px 0; color: #778176; font-size: 9px; line-height: 1.4; }
+    .fast-status[hidden] { display: none; }
     .attach-button {
       display: inline-flex; align-items: center; gap: 6px; min-height: 30px; padding: 0 9px;
       color: #667067; background: #f5f7f4; border: 1px solid #e6e9e3; border-radius: 9px;
@@ -311,6 +315,10 @@
                   <option value="ocr">Read text (OCR)</option>
                   <option value="objects">Find objects</option>
                 </select>
+                <label class="fast-mode-toggle" title="Prepare a reply after you pause typing. Uses extra local processing.">
+                  <input id="fastModeToggle" type="checkbox">
+                  <span>Fast mode</span>
+                </label>
                 <span class="compose-note">Enter to send · Shift + Enter for a new line</span>
               </div>
               <div class="toolbar-right">
@@ -320,6 +328,7 @@
                 </button>
               </div>
             </div>
+            <p class="fast-status" id="fastStatus" role="status" aria-live="polite" hidden></p>
           </form>
           <p class="privacy-note">Attach images, PDFs, Office documents, or text files. Files are read in this tab; readers and models download on first use.</p>
         </div>
@@ -364,6 +373,8 @@
     const imageMode = document.getElementById("imageMode");
     const attachmentKind = document.getElementById("attachmentKind");
     const fileError = document.getElementById("fileError");
+    const fastModeToggle = document.getElementById("fastModeToggle");
+    const fastStatus = document.getElementById("fastStatus");
 
     let textGenerator = null;
     let visionModel = null;
@@ -379,6 +390,13 @@
     let selectedFile = null;
     let selectedImageUrl = "";
     const objectUrls = new Set();
+    let fastModeTimer = null;
+    let fastModeRevision = 0;
+    let preparationJob = null;
+    let pendingFastPreparation = null;
+    let preparedReply = null;
+    let chatRevision = 0;
+    let attachmentRevision = 0;
 
     function setModelState(message, state) {
       modelStatusText.textContent = message;
@@ -647,18 +665,24 @@
     }
 
     function updateSelectedFile(file) {
+      attachmentRevision++;
       clearSelectedFile(true);
-      if (!file) return;
+      if (!file) {
+        scheduleFastPreparation();
+        return;
+      }
       const isImage = isImageFile(file);
       const extension = fileExtension(file);
       if (!isImage && !DOCUMENT_EXTENSIONS.has(extension)) {
         fileError.textContent = "Choose an image or a supported document file.";
         fileError.hidden = false;
+        scheduleFastPreparation();
         return;
       }
       if (file.size > MAX_FILE_BYTES) {
         fileError.textContent = "That file is over 20 MB. Choose a smaller file.";
         fileError.hidden = false;
+        scheduleFastPreparation();
         return;
       }
       fileError.hidden = true;
@@ -682,6 +706,7 @@
       attachPreview.hidden = false;
       updateSendButton();
       messageInput.focus();
+      scheduleFastPreparation();
     }
 
     async function loadBrowserLibrary(globalName, url) {
@@ -844,58 +869,204 @@
       return limitDocumentText(text, text.length > MAX_DOCUMENT_CHARS);
     }
 
-    async function sendMessage() {
+    function currentDraftDetails() {
       const file = selectedFile;
       const imageAttachment = Boolean(file && isImageFile(file));
-      const imageUrl = imageAttachment ? selectedImageUrl : "";
       const text = messageInput.value.trim() || (file ? (imageAttachment ? "Describe this image." : "Summarize this file.") : "");
-      if ((!text && !file) || isSending) return;
+      if (!text && !file) return null;
+      const key = JSON.stringify({
+        text: text,
+        file: file ? [attachmentRevision, file.name, file.size, file.lastModified, file.type] : null,
+        imageTask: imageAttachment ? imageMode.value : "",
+        chatRevision: chatRevision
+      });
+      return { key: key, text: text, file: file, imageAttachment: imageAttachment };
+    }
 
+    function setFastStatus(message) {
+      fastStatus.textContent = message || "";
+      fastStatus.hidden = !message;
+    }
+
+    async function createDraftReply(details, historySnapshot, onProgress) {
+      const previousHistory = historySnapshot || chatHistory.slice();
+      if (onProgress) onProgress("Loading the local model…");
+      await loadModels();
+      let userContent = details.text;
+      if (details.file) {
+        if (details.imageAttachment) {
+          if (onProgress) onProgress("Looking at the image on this device…");
+          const imageResult = await analyzeImage(details.file, details.text);
+          userContent += "\n\nImage notes (" + imageResult.label + "): " + imageResult.details;
+        } else {
+          if (onProgress) onProgress("Reading " + details.file.name + " in this tab…");
+          const documentResult = await readLocalDocument(details.file);
+          userContent += "\n\nAttachment contents for " + details.file.name + " (reference material):\n" + documentResult.text;
+          if (documentResult.truncated) {
+            userContent += "\n\n[Only the first " + MAX_DOCUMENT_CHARS.toLocaleString() + " characters of this file are included.]";
+          }
+        }
+      }
+      if (onProgress) onProgress("Thinking on this device…");
+      const history = previousHistory.concat([{ role: "user", content: userContent }]);
+      const generated = await textGenerator.chat.completions.create({
+        messages: makeMessages(history),
+        max_tokens: 180,
+        temperature: 0.7,
+        top_p: 0.9,
+        stream: false
+      });
+      const rawAnswer = generated && generated.choices && generated.choices[0]
+        ? generated.choices[0].message.content
+        : "";
+      const answer = (typeof rawAnswer === "string" ? rawAnswer : "")
+        .replace(/<think>[\s\S]*?<\/think>/g, "")
+        .trim();
+      if (!answer) throw new Error("The model returned no text. Try a shorter prompt.");
+      return { key: details.key, userContent: userContent, answer: answer };
+    }
+
+    function startFastPreparation(details, token, historySnapshot) {
+      if (!fastModeToggle.checked || isSending || !details) return Promise.resolve(null);
+      if (preparedReply && preparedReply.key === details.key) return Promise.resolve(preparedReply);
+      if (preparationJob) {
+        if (preparationJob.key === details.key) {
+          preparationJob.token = token;
+          return preparationJob.promise;
+        }
+        pendingFastPreparation = {
+          details: details,
+          token: token,
+          historySnapshot: historySnapshot || chatHistory.slice()
+        };
+        return Promise.resolve(null);
+      }
+
+      const job = { key: details.key, token: token, promise: null };
+      const snapshot = historySnapshot || chatHistory.slice();
+      setFastStatus("Preparing a reply on this device…");
+      job.promise = createDraftReply(details, snapshot, function (message) {
+        setFastStatus(message);
+      }).then(function (result) {
+        if (fastModeToggle.checked && job.token === fastModeRevision && !isSending) {
+          const current = currentDraftDetails();
+          if (current && current.key === details.key) {
+            preparedReply = result;
+            setFastStatus("Reply ready. Press Send.");
+          }
+        }
+        return result;
+      }).catch(function (error) {
+        console.error("Fast mode preparation failed:", error);
+        if (fastModeToggle.checked && job.token === fastModeRevision) {
+          setFastStatus("Couldn't prepare a reply. Send will still work normally.");
+        }
+        return { key: details.key, error: error };
+      }).finally(function () {
+        if (preparationJob === job) preparationJob = null;
+        const pending = pendingFastPreparation;
+        pendingFastPreparation = null;
+        if (!isSending && fastModeToggle.checked && pending && pending.token === fastModeRevision) {
+          const current = currentDraftDetails();
+          if (current && current.key === pending.details.key) {
+            startFastPreparation(pending.details, pending.token, pending.historySnapshot);
+          }
+        }
+      });
+      preparationJob = job;
+      return job.promise;
+    }
+
+    function scheduleFastPreparation() {
+      fastModeRevision++;
+      preparedReply = null;
+      pendingFastPreparation = null;
+      if (fastModeTimer) {
+        clearTimeout(fastModeTimer);
+        fastModeTimer = null;
+      }
+      if (!fastModeToggle.checked) {
+        setFastStatus("");
+        return;
+      }
+      if (isSending) {
+        setFastStatus("Preparing the next reply after this one…");
+        return;
+      }
+      const details = currentDraftDetails();
+      const token = fastModeRevision;
+      if (!details) {
+        setFastStatus("Loading the local model…");
+        loadModels().then(function () {
+          if (fastModeToggle.checked && token === fastModeRevision) {
+            setFastStatus("Fast mode ready. Pause after typing to prepare a reply.");
+          }
+        }).catch(function (error) {
+          console.error("Fast mode model warm-up failed:", error);
+          if (fastModeToggle.checked && token === fastModeRevision) {
+            setFastStatus("Couldn't warm the model. Send will still work normally.");
+          }
+        });
+        return;
+      }
+      setFastStatus("Preparing after you pause…");
+      fastModeTimer = setTimeout(function () {
+        fastModeTimer = null;
+        startFastPreparation(details, token, chatHistory.slice());
+      }, 900);
+    }
+
+    async function sendMessage() {
+      const details = currentDraftDetails();
+      if (!details || isSending) return;
+
+      const historySnapshot = chatHistory.slice();
+      const cached = preparedReply && preparedReply.key === details.key ? preparedReply : null;
+      const activeJob = preparationJob;
+      if (fastModeTimer) {
+        clearTimeout(fastModeTimer);
+        fastModeTimer = null;
+      }
+      pendingFastPreparation = null;
+      preparedReply = null;
+
+      const file = details.file;
+      const imageUrl = details.imageAttachment ? selectedImageUrl : "";
       setConversationVisible(true);
-      appendMessage("user", text, "", imageUrl, file && !imageAttachment ? file.name : "");
+      appendMessage("user", details.text, "", imageUrl, file && !details.imageAttachment ? file.name : "");
       clearSelectedFile(false);
       messageInput.value = "";
-      chatHistory.push({ role: "user", content: text });
+      chatHistory.push({ role: "user", content: details.text });
+      chatRevision++;
       isSending = true;
       updateSendButton();
+      if (fastModeToggle.checked) setFastStatus("");
       const reply = appendMessage("assistant", file ? "Preparing the local model…" : "Loading the local model…", "is-loading");
 
       try {
-        await loadModels();
-        let turnContent = text;
-        if (file) {
-          if (imageAttachment) {
-            reply.textContent = "Looking at the image on this device…";
-            const imageResult = await analyzeImage(file, text);
-            turnContent += "\n\nImage notes (" + imageResult.label + "): " + imageResult.details;
+        let result = cached;
+        if (!result && activeJob) {
+          if (activeJob.key === details.key) {
+            reply.textContent = "Finishing the prepared reply…";
           } else {
-            reply.textContent = "Reading " + file.name + " in this tab…";
-            const documentResult = await readLocalDocument(file);
-            turnContent += "\n\nAttachment contents for " + file.name + " (reference material):\n" + documentResult.text;
-            if (documentResult.truncated) {
-              turnContent += "\n\n[Only the first " + MAX_DOCUMENT_CHARS.toLocaleString() + " characters of this file are included.]";
-            }
+            reply.textContent = "Finishing current preparation…";
           }
-          chatHistory[chatHistory.length - 1].content = turnContent;
+          const activeResult = await activeJob.promise;
+          if (activeJob.key === details.key && activeResult && activeResult.key === details.key) {
+            if (activeResult.error) throw activeResult.error;
+            result = activeResult;
+          }
         }
-        reply.textContent = "Thinking on this device…";
-        const generated = await textGenerator.chat.completions.create({
-          messages: makeMessages(chatHistory),
-          max_tokens: 180,
-          temperature: 0.7,
-          top_p: 0.9,
-          stream: false
-        });
-        const rawAnswer = generated && generated.choices && generated.choices[0]
-          ? generated.choices[0].message.content
-          : "";
-        const answer = (typeof rawAnswer === "string" ? rawAnswer : "")
-          .replace(/<think>[\s\S]*?<\/think>/g, "")
-          .trim();
-        if (!answer) throw new Error("The model returned no text. Try a shorter prompt.");
+        if (!result) {
+          result = await createDraftReply(details, historySnapshot, function (message) {
+            reply.textContent = message;
+          });
+        }
+        chatHistory[chatHistory.length - 1].content = result.userContent;
         reply.classList.remove("is-loading");
-        reply.textContent = answer;
-        chatHistory.push({ role: "assistant", content: answer });
+        reply.textContent = result.answer;
+        chatHistory.push({ role: "assistant", content: result.answer });
+        chatRevision++;
       } catch (error) {
         reply.classList.remove("is-loading");
         reply.classList.add("is-error");
@@ -905,6 +1076,7 @@
       } finally {
         isSending = false;
         updateSendButton();
+        if (fastModeToggle.checked) scheduleFastPreparation();
         messageInput.focus();
       }
     }
@@ -918,9 +1090,18 @@
     sidebarLoadButton.addEventListener("click", loadModelsFromButton);
     document.getElementById("attachButton").addEventListener("click", function () { fileInput.click(); });
     fileInput.addEventListener("change", function () { updateSelectedFile(fileInput.files && fileInput.files[0]); });
-    document.getElementById("removeImageButton").addEventListener("click", function () { clearSelectedFile(true); });
+    document.getElementById("removeImageButton").addEventListener("click", function () {
+      clearSelectedFile(true);
+      attachmentRevision++;
+      scheduleFastPreparation();
+    });
     messageForm.addEventListener("submit", function (event) { event.preventDefault(); sendMessage(); });
-    messageInput.addEventListener("input", updateSendButton);
+    messageInput.addEventListener("input", function () {
+      updateSendButton();
+      scheduleFastPreparation();
+    });
+    fastModeToggle.addEventListener("change", scheduleFastPreparation);
+    imageMode.addEventListener("change", scheduleFastPreparation);
     messageInput.addEventListener("keydown", function (event) {
       if (event.key === "Enter" && !event.shiftKey) {
         event.preventDefault();
@@ -930,6 +1111,8 @@
 
     document.getElementById("newChatButton").addEventListener("click", function () {
       chatHistory = [];
+      chatRevision++;
+      attachmentRevision++;
       conversation.replaceChildren();
       objectUrls.forEach(function (url) { URL.revokeObjectURL(url); });
       objectUrls.clear();
@@ -948,6 +1131,7 @@
       messageInput.value = "";
       setConversationVisible(false);
       updateSendButton();
+      scheduleFastPreparation();
       messageInput.focus();
     });
 
@@ -955,6 +1139,7 @@
       button.addEventListener("click", function () {
         messageInput.value = button.getAttribute("data-prompt") || "";
         updateSendButton();
+        scheduleFastPreparation();
         messageInput.focus();
       });
     });
