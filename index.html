@@ -881,7 +881,7 @@
       let visibleCount = 0;
       gameCards.forEach(function (card) {
         const title = (card.dataset.gameTitle || "").toLowerCase();
-        const categories = (card.dataset.gameCategories || "").toLowerCase().split(/\\s+/);
+        const categories = (card.dataset.gameCategories || "").toLowerCase().split(/\s+/);
         const matchesQuery = !query || title.includes(query) || categories.some(function (value) { return value.includes(query); });
         const matchesCategory = category === "all" || categories.includes(category);
         card.hidden = !(matchesQuery && matchesCategory);
