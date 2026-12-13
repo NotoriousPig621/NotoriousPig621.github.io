@@ -163,6 +163,13 @@
     }
     .top-load-button:hover:not(:disabled) { transform: translateY(-1px) scale(1.015); filter: brightness(1.06); box-shadow: 0 8px 25px rgba(153,245,152,.18); }
     .top-load-button:disabled { cursor: default; opacity: .58; }
+    .games-button {
+      display: inline-flex; align-items: center; justify-content: center; min-height: 35px; padding: 0 13px;
+      color: #c5d0e7; background: rgba(255,255,255,.035); border: 1px solid rgba(159,178,224,.16);
+      border-radius: 999px; font-size: 10px; font-weight: 750;
+      transition: transform .3s var(--motion-smooth), color .28s ease, background .3s var(--motion-smooth), border-color .3s var(--motion-smooth), box-shadow .3s var(--motion-smooth);
+    }
+    .games-button:hover, .games-button[aria-expanded="true"] { transform: translateY(-1px); color: var(--cyan); background: rgba(102,230,255,.07); border-color: rgba(102,230,255,.3); box-shadow: 0 7px 20px rgba(102,230,255,.08); }
 
     .content { position: relative; display: flex; flex: 1; flex-direction: column; width: min(100%, 1120px); min-height: 0; margin: 0 auto; padding: 0 38px; }
     .messages-area { display: flex; flex: 1; flex-direction: column; min-height: 0; }
@@ -314,6 +321,89 @@
     .send-button svg { width: 14px; height: 14px; }
     .privacy-note { margin: 10px 0 0; color: #68758d; font-size: 9px; line-height: 1.55; text-align: center; }
 
+    .games-overlay {
+      position: fixed; z-index: 1000; inset: 0; display: grid; place-items: center; padding: 20px;
+      background: rgba(3,5,11,.82); backdrop-filter: blur(16px);
+      animation: soft-enter .24s var(--motion-smooth) both;
+    }
+    .games-overlay[hidden] { display: none; }
+    .games-panel {
+      display: flex; flex-direction: column; width: min(1080px, 100%); min-height: 0;
+      max-height: min(880px, calc(100vh - 40px)); max-height: min(880px, calc(100dvh - 40px));
+      padding: 22px; overflow: hidden; color: var(--ink);
+      background: linear-gradient(145deg, rgba(19,24,39,.99), rgba(8,11,19,.99));
+      border: 1px solid rgba(157,177,219,.18); border-radius: 22px;
+      box-shadow: 0 28px 100px rgba(0,0,0,.58), inset 0 1px rgba(255,255,255,.055);
+      animation: surface-enter .38s var(--motion-smooth) both;
+    }
+    .games-header { display: flex; justify-content: space-between; align-items: flex-start; gap: 18px; margin-bottom: 18px; }
+    .games-heading { min-width: 0; }
+    .games-kicker { margin: 0 0 7px; color: var(--cyan); font-size: 9px; font-weight: 800; letter-spacing: .17em; text-transform: uppercase; }
+    .games-title { margin: 0; color: #f0f3ff; font-size: clamp(24px, 3vw, 34px); font-weight: 680; letter-spacing: -.045em; }
+    .games-description { margin: 8px 0 0; color: #98a5bf; font-size: 11px; line-height: 1.55; }
+    .games-tools { display: flex; flex: 0 1 380px; align-items: center; gap: 9px; }
+    .games-search {
+      width: 100%; min-width: 180px; min-height: 40px; padding: 0 12px; color: var(--ink);
+      background: rgba(255,255,255,.045); border: 1px solid rgba(157,177,219,.17); border-radius: 11px;
+      font-size: 11px; outline: none; transition: border-color .28s ease, box-shadow .3s var(--motion-smooth), background .3s ease;
+    }
+    .games-search::placeholder { color: #77849b; }
+    .games-search:focus { background: rgba(255,255,255,.06); border-color: rgba(102,230,255,.42); box-shadow: 0 0 0 3px rgba(102,230,255,.08); }
+    .games-close {
+      display: grid; flex: 0 0 40px; place-items: center; width: 40px; height: 40px;
+      color: #b7c2d7; background: rgba(255,255,255,.04); border: 1px solid rgba(157,177,219,.14);
+      border-radius: 11px; font-size: 20px; line-height: 1;
+    }
+    .games-close:hover { color: var(--cyan); background: rgba(102,230,255,.07); border-color: rgba(102,230,255,.32); transform: rotate(5deg); }
+    .games-filters { display: flex; flex-wrap: wrap; gap: 7px; margin-bottom: 14px; }
+    .games-filter {
+      min-height: 30px; padding: 0 11px; color: #9eabc2; background: rgba(255,255,255,.025);
+      border: 1px solid rgba(157,177,219,.12); border-radius: 999px; font-size: 9px; font-weight: 730;
+    }
+    .games-filter:hover, .games-filter.is-active { color: #07100e; background: linear-gradient(100deg, var(--green), #8ef3cf); border-color: transparent; box-shadow: 0 5px 16px rgba(117,240,178,.1); }
+    .games-grid {
+      display: grid; flex: 1; min-height: 0; grid-template-columns: repeat(auto-fill, minmax(205px, 1fr));
+      align-content: start; gap: 10px; padding: 2px 4px 6px 1px; overflow: auto;
+      scrollbar-color: #313a52 transparent; scrollbar-width: thin;
+    }
+    .game-card {
+      display: flex; min-width: 0; min-height: 76px; align-items: center; gap: 11px; padding: 10px 12px;
+      color: var(--ink); text-decoration: none;
+      background: linear-gradient(145deg, rgba(24,29,46,.9), rgba(13,17,28,.92));
+      border: 1px solid rgba(157,177,219,.14); border-radius: 14px;
+      box-shadow: inset 0 1px rgba(255,255,255,.035), 0 8px 20px rgba(0,0,0,.12);
+      transition: transform .32s var(--motion-smooth), background .32s var(--motion-smooth), border-color .3s var(--motion-smooth), box-shadow .34s var(--motion-smooth);
+    }
+    .game-card:hover { transform: translateY(-2px) scale(1.012); background: linear-gradient(145deg, rgba(31,39,60,.96), rgba(15,21,35,.96)); border-color: rgba(102,230,255,.32); box-shadow: 0 12px 28px rgba(0,0,0,.25), 0 0 18px rgba(102,230,255,.045); }
+    .game-mark { display: grid; flex: 0 0 46px; place-items: center; width: 46px; height: 46px; background: linear-gradient(145deg, rgba(120,112,255,.2), rgba(102,230,255,.1)); border: 1px solid rgba(157,177,219,.13); border-radius: 12px; font-size: 23px; }
+    .game-copy { flex: 1; min-width: 0; }
+    .game-copy strong { display: block; overflow: hidden; color: #edf2ff; font-size: 11px; font-weight: 760; text-overflow: ellipsis; white-space: nowrap; }
+    .game-copy small { display: block; margin-top: 5px; color: #8794ad; font-size: 8px; letter-spacing: .025em; }
+    .game-play { flex: 0 0 auto; color: #83eaff; font-size: 9px; font-weight: 760; white-space: nowrap; }
+    .games-empty { padding: 28px 12px; color: #98a5bf; font-size: 11px; text-align: center; }
+    .games-empty[hidden] { display: none; }
+    .games-footer { display: flex; flex-wrap: wrap; justify-content: space-between; align-items: center; gap: 10px 18px; margin-top: 14px; padding-top: 12px; color: #8794ad; border-top: 1px solid rgba(157,177,219,.11); font-size: 9px; }
+    .games-footer a { color: var(--cyan); font-weight: 730; text-decoration: none; }
+    .games-footer a:hover { text-decoration: underline; text-underline-offset: 3px; }
+    .games-footer kbd { padding: 2px 6px; color: #dce5fb; background: rgba(255,255,255,.055); border: 1px solid rgba(157,177,219,.2); border-radius: 5px; font: inherit; font-weight: 800; }
+    @media (max-width: 760px) {
+      .games-overlay { padding: 10px; }
+      .games-panel { max-height: min(94vh, calc(100dvh - 20px)); padding: 16px; border-radius: 17px; }
+      .games-header { display: grid; grid-template-columns: minmax(0,1fr) auto; gap: 8px 12px; margin-bottom: 14px; }
+      .games-tools { grid-column: 1 / -1; width: 100%; flex-basis: auto; }
+      .games-search { min-width: 0; }
+      .games-filters { gap: 6px; margin-bottom: 10px; }
+      .games-filter { min-height: 29px; padding: 0 9px; }
+      .games-grid { grid-template-columns: repeat(2, minmax(0,1fr)); gap: 8px; }
+      .game-card { min-height: 65px; gap: 8px; padding: 8px; }
+      .game-mark { flex-basis: 39px; width: 39px; height: 39px; border-radius: 10px; font-size: 19px; }
+      .game-play { display: none; }
+      .games-footer { font-size: 8px; }
+    }
+    @media (max-width: 390px) {
+      .games-grid { grid-template-columns: 1fr; }
+    }
+
     @keyframes surface-enter { from { opacity: 0; transform: translateY(9px); } to { opacity: 1; transform: translateY(0); } }
     @keyframes soft-enter { from { opacity: 0; transform: translateY(10px) scale(.99); } to { opacity: 1; transform: translateY(0) scale(1); } }
     @keyframes message-enter { from { opacity: 0; transform: translateY(12px) scale(.99); } to { opacity: 1; transform: translateY(0) scale(1); } }
@@ -354,6 +444,7 @@
       .topbar { min-height: 62px; gap: 8px; padding: 0 12px; }
       .topbar-label { max-width: 132px; overflow: hidden; font-size: 8px; letter-spacing: .1em; text-overflow: ellipsis; white-space: nowrap; }
       .top-load-button { min-height: 32px; padding: 0 9px; font-size: 9px; }
+      .games-button { min-height: 32px; padding: 0 9px; font-size: 9px; }
       .content { padding: 0 12px; }
       .compose-card { padding-right: 10px; padding-left: 10px; }
       .toolbar-left { max-width: calc(100vw - 125px); }
@@ -420,6 +511,7 @@
       <header class="topbar">
         <span class="topbar-label">PRIVATE WORKSPACE · ON DEVICE</span>
         <div class="topbar-actions">
+          <button class="games-button" id="gamesButton" type="button" aria-haspopup="dialog" aria-expanded="false" title="Open official Poki games, or type /games">Games</button>
           <span class="model-chip"><span aria-hidden="true"></span>SmolLM2 360M + Florence-2</span>
           <button class="top-load-button" id="topLoadButton" type="button">Load local models</button>
         </div>
@@ -475,7 +567,7 @@
                   <input id="fastModeToggle" type="checkbox">
                   <span>Fast mode</span>
                 </label>
-                <span class="compose-note">Enter to send · Shift + Enter for a new line</span>
+                <span class="compose-note">Enter to send · Shift + Enter for a new line · /games</span>
               </div>
               <div class="toolbar-right">
                 <button class="send-button" id="sendButton" type="submit" disabled>
@@ -490,6 +582,76 @@
         </div>
       </div>
     </main>
+  </div>
+
+  <div class="games-overlay" id="gamesOverlay" role="dialog" aria-modal="true" aria-labelledby="gamesTitle" aria-describedby="gamesInstructions" hidden>
+    <section class="games-panel">
+      <header class="games-header">
+        <div class="games-heading">
+          <p class="games-kicker">Real games · on Poki</p>
+          <h2 class="games-title" id="gamesTitle">Pick a game</h2>
+          <p class="games-description">These open on Poki in a new tab, so your chat stays here.</p>
+        </div>
+        <div class="games-tools">
+          <input class="games-search" id="gamesSearch" type="search" placeholder="Search games…" aria-label="Search Poki games">
+          <button class="games-close" id="closeGamesButton" type="button" aria-label="Close games and return to chat" title="Close · Esc">×</button>
+        </div>
+      </header>
+
+      <nav class="games-filters" aria-label="Filter Poki games">
+        <button class="games-filter is-active" type="button" data-game-filter="all" aria-pressed="true">All</button>
+        <button class="games-filter" type="button" data-game-filter="racing" aria-pressed="false">Racing</button>
+        <button class="games-filter" type="button" data-game-filter="action" aria-pressed="false">Action</button>
+        <button class="games-filter" type="button" data-game-filter="arcade" aria-pressed="false">Arcade</button>
+        <button class="games-filter" type="button" data-game-filter="puzzle" aria-pressed="false">Puzzle</button>
+        <button class="games-filter" type="button" data-game-filter="sports" aria-pressed="false">Sports</button>
+        <button class="games-filter" type="button" data-game-filter="multiplayer" aria-pressed="false">Multiplayer</button>
+      </nav>
+
+      <div class="games-grid" id="gamesGrid" aria-label="Games from Poki">
+        <a class="game-card" href="https://poki.com/en/g/drive-mad" target="_blank" rel="noopener noreferrer" data-game-title="Drive Mad" data-game-categories="racing">
+          <span class="game-mark" aria-hidden="true">🏎️</span><span class="game-copy"><strong>Drive Mad</strong><small>Racing · Poki</small></span><span class="game-play" aria-hidden="true">Play ↗</span>
+        </a>
+        <a class="game-card" href="https://poki.com/en/g/smash-karts" target="_blank" rel="noopener noreferrer" data-game-title="Smash Karts" data-game-categories="racing multiplayer action">
+          <span class="game-mark" aria-hidden="true">🏁</span><span class="game-copy"><strong>Smash Karts</strong><small>Racing · Multiplayer · Poki</small></span><span class="game-play" aria-hidden="true">Play ↗</span>
+        </a>
+        <a class="game-card" href="https://poki.com/en/g/subway-surfers" target="_blank" rel="noopener noreferrer" data-game-title="Subway Surfers" data-game-categories="arcade action">
+          <span class="game-mark" aria-hidden="true">🚆</span><span class="game-copy"><strong>Subway Surfers</strong><small>Arcade · Poki</small></span><span class="game-play" aria-hidden="true">Play ↗</span>
+        </a>
+        <a class="game-card" href="https://poki.com/en/g/level-devil" target="_blank" rel="noopener noreferrer" data-game-title="Level Devil" data-game-categories="action arcade">
+          <span class="game-mark" aria-hidden="true">😈</span><span class="game-copy"><strong>Level Devil</strong><small>Action · Poki</small></span><span class="game-play" aria-hidden="true">Play ↗</span>
+        </a>
+        <a class="game-card" href="https://poki.com/en/g/chess-pro" target="_blank" rel="noopener noreferrer" data-game-title="Chess Pro" data-game-categories="puzzle">
+          <span class="game-mark" aria-hidden="true">♟️</span><span class="game-copy"><strong>Chess Pro</strong><small>Puzzle · Strategy · Poki</small></span><span class="game-play" aria-hidden="true">Play ↗</span>
+        </a>
+        <a class="game-card" href="https://poki.com/en/g/basketball-real" target="_blank" rel="noopener noreferrer" data-game-title="Basketball REAL" data-game-categories="sports multiplayer">
+          <span class="game-mark" aria-hidden="true">🏀</span><span class="game-copy"><strong>Basketball REAL</strong><small>Sports · Poki</small></span><span class="game-play" aria-hidden="true">Play ↗</span>
+        </a>
+        <a class="game-card" href="https://poki.com/en/g/plonky" target="_blank" rel="noopener noreferrer" data-game-title="Plonky" data-game-categories="arcade platform">
+          <span class="game-mark" aria-hidden="true">🧍</span><span class="game-copy"><strong>Plonky</strong><small>Arcade · Poki</small></span><span class="game-play" aria-hidden="true">Play ↗</span>
+        </a>
+        <a class="game-card" href="https://poki.com/en/g/slice-master" target="_blank" rel="noopener noreferrer" data-game-title="Slice Master" data-game-categories="arcade action">
+          <span class="game-mark" aria-hidden="true">🍉</span><span class="game-copy"><strong>Slice Master</strong><small>Arcade · Poki</small></span><span class="game-play" aria-hidden="true">Play ↗</span>
+        </a>
+        <a class="game-card" href="https://poki.com/en/g/blocky-blast-puzzle" target="_blank" rel="noopener noreferrer" data-game-title="Blocky Blast Puzzle" data-game-categories="puzzle">
+          <span class="game-mark" aria-hidden="true">🧩</span><span class="game-copy"><strong>Blocky Blast Puzzle</strong><small>Puzzle · Poki</small></span><span class="game-play" aria-hidden="true">Play ↗</span>
+        </a>
+        <a class="game-card" href="https://poki.com/en/g/stickman-hook" target="_blank" rel="noopener noreferrer" data-game-title="Stickman Hook" data-game-categories="action arcade">
+          <span class="game-mark" aria-hidden="true">🪝</span><span class="game-copy"><strong>Stickman Hook</strong><small>Action · Poki</small></span><span class="game-play" aria-hidden="true">Play ↗</span>
+        </a>
+        <a class="game-card" href="https://poki.com/en/g/tunnel-rush" target="_blank" rel="noopener noreferrer" data-game-title="Tunnel Rush" data-game-categories="arcade action">
+          <span class="game-mark" aria-hidden="true">🌀</span><span class="game-copy"><strong>Tunnel Rush</strong><small>Arcade · Poki</small></span><span class="game-play" aria-hidden="true">Play ↗</span>
+        </a>
+        <a class="game-card" href="https://poki.com/en/g/aquaparkio" target="_blank" rel="noopener noreferrer" data-game-title="Aquapark.io" data-game-categories="racing multiplayer">
+          <span class="game-mark" aria-hidden="true">🌊</span><span class="game-copy"><strong>Aquapark.io</strong><small>Racing · Poki</small></span><span class="game-play" aria-hidden="true">Play ↗</span>
+        </a>
+      </div>
+      <p class="games-empty" id="gamesEmpty" role="status" hidden>No Poki games match that search.</p>
+      <footer class="games-footer">
+        <span id="gamesStatus" role="status" aria-live="polite">Type <kbd>/games</kbd> or press <kbd>Esc</kbd> to return to chat.</span>
+        <a id="pokiCatalogLink" href="https://poki.com/en/all-games" target="_blank" rel="noopener noreferrer">Browse all games on Poki ↗</a>
+      </footer>
+    </section>
   </div>
 
   <script type="module">
@@ -531,6 +693,15 @@
     const fileError = document.getElementById("fileError");
     const fastModeToggle = document.getElementById("fastModeToggle");
     const fastStatus = document.getElementById("fastStatus");
+    const gamesButton = document.getElementById("gamesButton");
+    const gamesOverlay = document.getElementById("gamesOverlay");
+    const gamesSearch = document.getElementById("gamesSearch");
+    const gamesEmpty = document.getElementById("gamesEmpty");
+    const gamesStatus = document.getElementById("gamesStatus");
+    const pokiCatalogLink = document.getElementById("pokiCatalogLink");
+    const gameCards = Array.from(document.querySelectorAll(".game-card"));
+    const gameFilterButtons = Array.from(document.querySelectorAll("[data-game-filter]"));
+    const closeGamesButton = document.getElementById("closeGamesButton");
 
     let textGenerator = null;
     let visionModel = null;
@@ -701,6 +872,54 @@
     function setConversationVisible(visible) {
       emptyState.hidden = visible;
       conversation.hidden = !visible;
+    }
+
+    function filterPokiGames() {
+      const query = gamesSearch.value.trim().toLowerCase();
+      const activeFilter = gameFilterButtons.find(function (button) { return button.classList.contains("is-active"); });
+      const category = activeFilter ? activeFilter.dataset.gameFilter : "all";
+      let visibleCount = 0;
+      gameCards.forEach(function (card) {
+        const title = (card.dataset.gameTitle || "").toLowerCase();
+        const categories = (card.dataset.gameCategories || "").toLowerCase().split(/\\s+/);
+        const matchesQuery = !query || title.includes(query) || categories.some(function (value) { return value.includes(query); });
+        const matchesCategory = category === "all" || categories.includes(category);
+        card.hidden = !(matchesQuery && matchesCategory);
+        if (!card.hidden) visibleCount++;
+      });
+      gamesEmpty.hidden = visibleCount > 0;
+    }
+
+    function openGamesMenu() {
+      if (!gamesOverlay.hidden) return;
+      gamesOverlay.hidden = false;
+      gamesButton.setAttribute("aria-expanded", "true");
+      gamesSearch.value = "";
+      gameFilterButtons.forEach(function (button) {
+        const selected = button.dataset.gameFilter === "all";
+        button.classList.toggle("is-active", selected);
+        button.setAttribute("aria-pressed", String(selected));
+      });
+      filterPokiGames();
+      gamesSearch.focus();
+    }
+
+    function closeGamesMenu() {
+      if (gamesOverlay.hidden) return;
+      gamesOverlay.hidden = true;
+      gamesButton.setAttribute("aria-expanded", "false");
+      messageInput.focus();
+    }
+
+    function cancelFastPreparationForCommand() {
+      fastModeRevision++;
+      preparedReply = null;
+      pendingFastPreparation = null;
+      if (fastModeTimer) {
+        clearTimeout(fastModeTimer);
+        fastModeTimer = null;
+      }
+      setFastStatus("");
     }
 
     function appendMessage(role, text, state, imageUrl, attachmentName) {
@@ -1237,6 +1456,13 @@
     }
 
     async function sendMessage() {
+      if (messageInput.value.trim().toLowerCase() === "/games") {
+        messageInput.value = "";
+        cancelFastPreparationForCommand();
+        updateSendButton();
+        openGamesMenu();
+        return;
+      }
       const details = currentDraftDetails();
       if (!details || isSending) return;
 
@@ -1331,7 +1557,59 @@
       scheduleFastPreparation();
     });
     messageForm.addEventListener("submit", function (event) { event.preventDefault(); sendMessage(); });
+    gamesButton.addEventListener("click", openGamesMenu);
+    closeGamesButton.addEventListener("click", closeGamesMenu);
+    gamesOverlay.addEventListener("click", function (event) {
+      if (event.target === gamesOverlay) closeGamesMenu();
+    });
+    gamesSearch.addEventListener("input", filterPokiGames);
+    gameFilterButtons.forEach(function (button) {
+      button.addEventListener("click", function () {
+        gameFilterButtons.forEach(function (other) {
+          const selected = other === button;
+          other.classList.toggle("is-active", selected);
+          other.setAttribute("aria-pressed", String(selected));
+        });
+        filterPokiGames();
+      });
+    });
+    gameCards.forEach(function (card) {
+      card.addEventListener("click", function () {
+        gamesStatus.textContent = "Opened " + card.dataset.gameTitle + " on Poki. Return here and press Esc for chat.";
+      });
+    });
+    pokiCatalogLink.addEventListener("click", function () {
+      gamesStatus.textContent = "Poki's full game catalog opened in a new tab. Press Esc here to return to chat.";
+    });
+    document.addEventListener("keydown", function (event) {
+      if (event.key === "Escape" && !gamesOverlay.hidden) {
+        event.preventDefault();
+        closeGamesMenu();
+      }
+    });
+    gamesOverlay.addEventListener("keydown", function (event) {
+      if (event.key !== "Tab") return;
+      const focusable = Array.from(gamesOverlay.querySelectorAll('input:not([disabled]), button:not([disabled]), a[href]'))
+        .filter(function (element) { return !element.hidden && element.getClientRects().length > 0; });
+      if (!focusable.length) return;
+      const first = focusable[0];
+      const last = focusable[focusable.length - 1];
+      if (event.shiftKey && document.activeElement === first) {
+        event.preventDefault();
+        last.focus();
+      } else if (!event.shiftKey && document.activeElement === last) {
+        event.preventDefault();
+        first.focus();
+      }
+    });
     messageInput.addEventListener("input", function () {
+      if (messageInput.value.trim().toLowerCase() === "/games") {
+        messageInput.value = "";
+        cancelFastPreparationForCommand();
+        updateSendButton();
+        openGamesMenu();
+        return;
+      }
       updateSendButton();
       scheduleFastPreparation();
     });
