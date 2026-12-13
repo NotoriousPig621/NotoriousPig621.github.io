@@ -662,7 +662,7 @@
           ? generated.choices[0].message.content
           : "";
         const answer = (typeof rawAnswer === "string" ? rawAnswer : "")
-          .replace(/<think>[\\s\\S]*?<\\/think>/g, "")
+          .replace(/<think>[\s\S]*?<\/think>/g, "")
           .trim();
         if (!answer) throw new Error("The model returned no text. Try a shorter prompt.");
         reply.classList.remove("is-loading");
