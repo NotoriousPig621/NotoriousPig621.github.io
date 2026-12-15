@@ -169,6 +169,26 @@
       border-radius: 999px; font-size: 10px; font-weight: 750;
       transition: transform .3s var(--motion-smooth), color .28s ease, background .3s var(--motion-smooth), border-color .3s var(--motion-smooth), box-shadow .3s var(--motion-smooth);
     }
+    .provider-button { white-space: nowrap; gap: 7px; }
+    .provider-button::before { content: ""; width: 6px; height: 6px; border-radius: 50%; background: var(--cyan); }
+    .provider-button[data-provider="openai"]::before { background: var(--green); }
+    .provider-dialog { width: min(94vw, 480px); max-height: 90dvh; padding: 24px; color: var(--ink); background: #101523; border: 1px solid #343d56; border-radius: 19px; box-shadow: 0 24px 80px #0009; }
+    .provider-dialog[open] { animation: surface-enter .25s var(--motion-smooth) both; }
+    .provider-dialog::backdrop { background: #03050cd9; backdrop-filter: blur(6px); }
+    .provider-heading { display: flex; justify-content: space-between; align-items: center; gap: 12px; }
+    .provider-heading h2 { margin: 0; font-size: 23px; letter-spacing: -.035em; }
+    .provider-dialog p, .provider-dialog li { color: #b7c3d9; font-size: 13px; line-height: 1.55; }
+    .provider-dialog ol { padding-left: 22px; }
+    .provider-dialog li + li { margin-top: 8px; }
+    .provider-dialog a { color: var(--cyan); text-underline-offset: 3px; }
+    .provider-dialog code { overflow-wrap: anywhere; color: #eef5ff; }
+    .provider-actions { display: flex; flex-wrap: wrap; gap: 8px; margin-top: 18px; }
+    .provider-actions button { min-height: 38px; font-size: 12px; }
+    .provider-actions button[hidden] { display: none; }
+    .provider-status { min-height: 20px; }
+    .fast-mode-toggle[hidden] { display: none; }
+    .provider-dialog button:disabled { opacity: .5; cursor: default; }
+    @media (max-width: 760px) { .topbar-actions { gap: 6px; } .provider-button { padding-inline: 8px; } }
     .web-button:hover, .web-button[aria-expanded="true"] { transform: translateY(-1px); color: var(--cyan); background: rgba(102,230,255,.07); border-color: rgba(102,230,255,.3); box-shadow: 0 7px 20px rgba(102,230,255,.08); }
 
     .content { position: relative; display: flex; flex: 1; flex-direction: column; width: min(100%, 1120px); min-height: 0; margin: 0 auto; padding: 0 38px; }
@@ -509,7 +529,7 @@
       <div class="sidebar-spacer"></div>
       <div class="sidebar-note">
         <strong>Runs in your browser.</strong>
-        Chat needs WebGPU. Text and image models load automatically when the page opens; their files download on first visit and then use the browser cache. Document readers load only when needed. Your messages and file contents stay in this browser.
+        Local chat needs WebGPU. Model files download on first visit and use the browser cache after that. In local mode, your messages and file contents stay in this browser.
       </div>
     </aside>
 
@@ -518,6 +538,7 @@
         <span class="topbar-label">PRIVATE WORKSPACE · ON DEVICE</span>
         <div class="topbar-actions">
           <button class="web-button" id="webButton" type="button" aria-haspopup="dialog" aria-expanded="false" title="Browse websites inside MyChat">Browser</button>
+          <button class="web-button provider-button" id="providerButton" type="button" aria-haspopup="dialog" data-provider="local">Local model</button>
           <span class="model-chip"><span aria-hidden="true"></span>SmolLM2 360M + Florence-2</span>
           <button class="top-load-button" id="topLoadButton" type="button">Load local models</button>
         </div>
@@ -531,7 +552,7 @@
             </div>
             <p class="eyebrow">Make progress on what matters</p>
             <h1>What are you working toward?</h1>
-            <p class="welcome-copy">Bring a goal, a challenge, or a file. Get a clear plan and a useful next step — privately on your device.</p>
+            <p class="welcome-copy">Bring a goal, a challenge, or a file. Get a clear plan and a useful next step.</p>
             <div class="suggestions" aria-label="Suggested prompts">
               <button class="suggestion" type="button" data-prompt="Help me turn this goal into a clear, realistic plan with the first step I can take today."><strong>Plan a goal</strong>Break it into useful steps</button>
               <button class="suggestion" type="button" data-prompt="I am stuck on this task. Ask only what you need, then help me find the next useful move."><strong>Get unstuck</strong>Find the next practical step</button>
@@ -584,11 +605,33 @@
             </div>
             <p class="fast-status" id="fastStatus" role="status" aria-live="polite" hidden></p>
           </form>
-          <p class="privacy-note">Attach images, PDFs, Office documents, or text files. Models load when the page opens; document readers load only when needed. Files are read in this tab.</p>
+          <p class="privacy-note" id="privacyNote">Attach images, PDFs, Office documents, or text files. Models load when the page opens; document readers load only when needed. Files are read in this tab.</p>
         </div>
       </div>
     </main>
   </div>
+
+  <dialog class="provider-dialog" id="providerDialog" aria-labelledby="providerTitle">
+    <div class="provider-heading">
+      <h2 id="providerTitle">Choose a chat model</h2>
+      <form method="dialog"><button class="web-control" aria-label="Close model settings">×</button></form>
+    </div>
+    <p>Use the local model on your device or connect ChatGPT through the OpenAI API. Switching models starts a new chat.</p>
+    <p id="providerStatus" class="provider-status" role="status">Local model selected.</p>
+    <details id="providerSetup">
+      <summary>Set up ChatGPT</summary>
+      <ol>
+        <li>Download the <a href="./mychat-connector.mjs" download>MyChat connector</a>.</li>
+        <li>Run <code>node mychat-connector.mjs</code> from your Downloads folder using Node.js 20 or later.</li>
+        <li><a href="http://127.0.0.1:34219/" target="_blank" rel="noopener noreferrer">Open local setup</a>, enter your API key, then select <strong>Open MyChat with ChatGPT</strong>. If your browser asks for local network access, allow it for MyChat.</li>
+      </ol>
+      <p>Your key stays in the connector while it runs. Sent chat history and attachments go to OpenAI under your API project's billing.</p>
+    </details>
+    <div class="provider-actions">
+      <button class="web-button" id="useLocalModel" type="button">Use local model</button>
+      <button class="top-load-button" id="useOpenAI" type="button">Use ChatGPT</button>
+    </div>
+  </dialog>
 
   <div class="web-overlay" id="webOverlay" role="dialog" aria-modal="true" aria-labelledby="webTitle" aria-describedby="webStatus" hidden>
     <section class="web-panel">
@@ -667,6 +710,21 @@
     const webBlockedOpen = document.getElementById("webBlockedOpen");
     const webExternal = document.getElementById("webExternal");
     const closeWebButton = document.getElementById("closeWebButton");
+
+    const providerButton = document.getElementById("providerButton");
+    const providerDialog = document.getElementById("providerDialog");
+    const providerStatus = document.getElementById("providerStatus");
+    const providerSetup = document.getElementById("providerSetup");
+    const newChatButton = document.getElementById("newChatButton");
+    const privacyNote = document.getElementById("privacyNote");
+    const localPrivacyNote = privacyNote.textContent;
+    const useOpenAI = document.getElementById("useOpenAI");
+    const useLocalModel = document.getElementById("useLocalModel");
+    const connectorURL = "http://127.0.0.1:34219";
+    const pairingStorageKey = "mychat.connectorPairing";
+    let provider = "local";
+    let pairing = "";
+    let connectedModel = "";
 
     let textGenerator = null;
     let visionModel = null;
@@ -1534,6 +1592,103 @@
       return limitDocumentText(text, text.length > MAX_DOCUMENT_CHARS);
     }
 
+    function updateProviderControls() {
+      const cloud = provider === "openai";
+      providerButton.dataset.provider = provider;
+      providerButton.textContent = cloud ? "ChatGPT" : "Local model";
+      messageInput.placeholder = cloud ? "Message ChatGPT…" : "Message your local models…";
+      privacyNote.textContent = cloud
+        ? "Sent messages, recent chat history, images, and extracted document text go to OpenAI. API charges apply."
+        : localPrivacyNote;
+      fastModeToggle.disabled = cloud;
+      fastModeToggle.closest("label").hidden = cloud;
+      useLocalModel.hidden = !cloud;
+      useOpenAI.hidden = cloud;
+    }
+
+    async function connectorRequest(path, payload) {
+      const isChat = payload !== undefined;
+      let response;
+      try {
+        response = await fetch(connectorURL + path, {
+          method: isChat ? "POST" : "GET",
+          headers: isChat
+            ? { Authorization: "Bearer " + pairing, "Content-Type": "application/json" }
+            : { Authorization: "Bearer " + pairing },
+          body: isChat ? JSON.stringify(payload) : undefined,
+          credentials: "omit",
+          redirect: "error",
+          signal: AbortSignal.timeout(isChat ? 100000 : 15000)
+        });
+      } catch (_) {
+        throw new Error("Could not reach the local connector. Check that it is running and MyChat has local network access.");
+      }
+      const result = await response.json();
+      if (!response.ok) throw new Error(result.error || "The local connector could not finish the request.");
+      return result;
+    }
+
+    async function connectOpenAI() {
+      if (!pairing) {
+        providerSetup.open = true;
+        providerStatus.textContent = "Set up the local connector to use ChatGPT.";
+        if (!providerDialog.open) providerDialog.showModal();
+        return;
+      }
+      useOpenAI.disabled = true;
+      providerStatus.textContent = "Checking the local connector…";
+      try {
+        const { model } = await connectorRequest("/status");
+        if (isSending) throw new Error("Wait for the current reply, then try again.");
+        connectedModel = model;
+        provider = "openai";
+        updateProviderControls();
+        resetChat();
+        providerStatus.textContent = "Connected to OpenAI · " + connectedModel;
+        if (providerDialog.open) providerDialog.close();
+        messageInput.focus();
+      } catch (error) {
+        providerStatus.textContent = error.message;
+        providerSetup.open = true;
+        if (!providerDialog.open) providerDialog.showModal();
+      } finally {
+        useOpenAI.disabled = false;
+      }
+    }
+
+    function readImageData(file) {
+      return new Promise(function (resolve, reject) {
+        const reader = new FileReader();
+        reader.onload = function () { resolve(reader.result); };
+        reader.onerror = function () { reject(new Error("Could not read the image.")); };
+        reader.readAsDataURL(file);
+      });
+    }
+
+    async function createOpenAIReply(details, history, onProgress) {
+      let userContent = details.text;
+      let image;
+      if (details.imageAttachment) {
+        if (details.file.size > 8 * 1024 * 1024) throw new Error("Choose an image under 8 MB for ChatGPT.");
+        image = await readImageData(details.file);
+        if (!/^data:image\/(?:jpeg|png|webp|gif);base64,/.test(image)) {
+          throw new Error("Choose a PNG, JPEG, WebP or non-animated GIF.");
+        }
+        if (imageMode.value === "ocr") userContent += "\nTranscribe the visible text.";
+        if (imageMode.value === "caption") userContent += "\nDescribe the image.";
+        if (imageMode.value === "objects") userContent += "\nIdentify the visible objects.";
+      } else if (details.file) {
+        onProgress("Reading " + details.file.name + "…");
+        const document = await readLocalDocument(details.file);
+        userContent += "\n\nAttachment text from " + details.file.name + ":\n" + document.text;
+        if (document.truncated) userContent += "\n\n[Attachment text was truncated.]";
+      }
+      onProgress("Waiting for ChatGPT…");
+      const messages = history.concat({ role: "user", content: userContent }).slice(-8);
+      const { answer } = await connectorRequest("/chat", { messages, image });
+      return { userContent, answer };
+    }
+
     function currentDraftDetails() {
       const file = selectedFile;
       const imageAttachment = Boolean(file && isImageFile(file));
@@ -1592,7 +1747,7 @@
     }
 
     function startFastPreparation(details, token, historySnapshot) {
-      if (!fastModeToggle.checked || isSending || !details) return Promise.resolve(null);
+      if (provider === "openai" || !fastModeToggle.checked || isSending || !details) return Promise.resolve(null);
       if (preparedReply && preparedReply.key === details.key) return Promise.resolve(preparedReply);
       if (preparationJob) {
         if (preparationJob.key === details.key) {
@@ -1650,7 +1805,7 @@
         clearTimeout(fastModeTimer);
         fastModeTimer = null;
       }
-      if (!fastModeToggle.checked) {
+      if (provider === "openai" || !fastModeToggle.checked) {
         setFastStatus("");
         return;
       }
@@ -1694,7 +1849,8 @@
 
       const historySnapshot = chatHistory.slice();
       const cached = preparedReply && preparedReply.key === details.key ? preparedReply : null;
-      const activeJob = preparationJob;
+      const cloud = provider === "openai";
+      const activeJob = cloud ? null : preparationJob;
       if (fastModeTimer) {
         clearTimeout(fastModeTimer);
         fastModeTimer = null;
@@ -1711,9 +1867,11 @@
       chatHistory.push({ role: "user", content: details.text });
       chatRevision++;
       isSending = true;
+      newChatButton.disabled = true;
+      providerButton.disabled = true;
       updateSendButton();
       if (fastModeToggle.checked) setFastStatus("");
-      const reply = appendMessage("assistant", file ? "Preparing the local model…" : "Loading the local model…", "is-loading");
+      const reply = appendMessage("assistant", cloud ? "Connecting to ChatGPT…" : "Loading the local model…", "is-loading");
 
       try {
         let result = cached;
@@ -1730,7 +1888,8 @@
           }
         }
         if (!result) {
-          result = await createDraftReply(details, historySnapshot, function (message) {
+          const generate = cloud ? createOpenAIReply : createDraftReply;
+          result = await generate(details, historySnapshot, function (message) {
             reply.textContent = message;
           });
         }
@@ -1744,11 +1903,14 @@
       } catch (error) {
         reply.classList.remove("is-loading");
         reply.classList.add("is-error");
-        console.error("Local model request failed:", error);
+        if (cloud) chatHistory.pop();
+        console.error("Chat request failed:", error);
         const detail = error && error.message ? error.message : String(error || "Unknown model error.");
-        reply.textContent = "The local model could not finish: " + detail + " Check your connection for the first download, then try again.";
+        reply.textContent = cloud ? "ChatGPT could not finish: " + detail : "The local model could not finish: " + detail + " Check your connection for the first download, then try again.";
       } finally {
         isSending = false;
+        newChatButton.disabled = false;
+        providerButton.disabled = false;
         updateSendButton();
         if (fastModeToggle.checked) scheduleFastPreparation();
         messageInput.focus();
@@ -1833,7 +1995,7 @@
       }
     });
 
-    document.getElementById("newChatButton").addEventListener("click", function () {
+    function resetChat() {
       chatHistory = [];
       chatRevision++;
       attachmentRevision++;
@@ -1857,6 +2019,21 @@
       updateSendButton();
       scheduleFastPreparation();
       messageInput.focus();
+    }
+
+    newChatButton.addEventListener("click", resetChat);
+    providerButton.addEventListener("click", function () {
+      providerStatus.textContent = provider === "openai"
+        ? "Connected to OpenAI · " + connectedModel : "Local model selected.";
+      providerDialog.showModal();
+    });
+    useOpenAI.addEventListener("click", connectOpenAI);
+    useLocalModel.addEventListener("click", function () {
+      provider = "local";
+      try { sessionStorage.removeItem(pairingStorageKey); } catch (_) {}
+      updateProviderControls();
+      providerDialog.close();
+      resetChat();
     });
 
     document.querySelectorAll("[data-prompt]").forEach(function (button) {
@@ -1868,7 +2045,17 @@
       });
     });
 
+    const pairingMatch = /^#openai=([a-zA-Z0-9_-]{43})$/.exec(location.hash);
+    if (pairingMatch) {
+      pairing = pairingMatch[1];
+      history.replaceState(null, "", location.pathname + location.search);
+      try { sessionStorage.setItem(pairingStorageKey, pairing); } catch (_) {}
+    } else {
+      try { pairing = sessionStorage.getItem(pairingStorageKey) || ""; } catch (_) {}
+    }
+    updateProviderControls();
     updateSendButton();
+    if (pairing) void connectOpenAI();
     void preloadModelsOnOpen();
   </script>
 </body>
